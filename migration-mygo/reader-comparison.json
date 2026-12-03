@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "feedId": 1,
+  "title": "让阅读回归内容 / A native reading experience",
+  "author": "Clip",
+  "url": "https://review.invalid/article",
+  "publishedAt": "2026-11-19T08:00:00+08:00",
+  "categories": "[\"设计\",\"Native UI\"]",
+  "content": "<p>正文使用独立文档模型，保留内容结构与中文排版。The reader renders the article itself.</p><h2>结构与层级</h2><p>支持 <strong>粗体</strong>、<em>斜体</em>、<code>inline code</code> 与 <a href=\"../guide\">外部链接</a>。</p><blockquote><p>阅读界面采用统一主题和清晰的排版。</p></blockquote><ol start=\"3\"><li>保留列表编号</li><li>让操作按需出现</li></ol><pre>func read() {\n  return article\n}</pre><table><tr><th>组件</th><th>状态</th></tr><tr><td>正文</td><td>原生文档</td></tr></table>",
+  "fullContent": "",
+  "note": "",
+  "isRead": false,
+  "isStarred": false
+}

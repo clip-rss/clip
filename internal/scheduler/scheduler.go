@@ -25,6 +25,8 @@ const (
 	FeedErrorEvent = "feed:error"
 	// FeedRefreshingEvent 订阅源开始刷新时推送给前端的事件名。
 	FeedRefreshingEvent = "feed:refreshing"
+	// FeedRefreshFinishedEvent ends progress even when canceled or offline.
+	FeedRefreshFinishedEvent = "feed:refresh:finished"
 
 	defaultPollInterval = time.Minute
 	defaultInterval     = 30 * time.Minute
@@ -404,6 +406,7 @@ func (s *Scheduler) refreshConcurrently(ctx context.Context, feeds []store.Feed,
 
 // refreshFeed 抓取并持久化单个订阅源，更新其状态与退避计数。
 func (s *Scheduler) refreshFeed(ctx context.Context, feed store.Feed, force bool) RefreshResult {
+	defer s.emitter.Emit(FeedRefreshFinishedEvent, map[string]any{"feedId": feed.ID})
 	s.emitter.Emit(FeedRefreshingEvent, map[string]any{
 		"feedId": feed.ID,
 	})

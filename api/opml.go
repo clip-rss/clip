@@ -12,9 +12,9 @@ import (
 
 	"github.com/clip-rss/clip/internal/fetcher"
 	"github.com/clip-rss/clip/internal/i18n"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/opml"
 	"github.com/clip-rss/clip/internal/store"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // 导入进度事件推送间隔（每 N 条 feed 推送一次）。
@@ -29,9 +29,12 @@ const opmlFetchTimeout = 30 * time.Second
 
 // OPMLService OPML 导入导出相关的绑定方法。
 type OPMLService struct {
-	store   *store.Store
-	http    *fetcher.Client
-	emitter func(name string, data any) // 进度事件推送，nil 时不推送
+	operations lifetime.Group
+	ctx        context.Context
+	store      *store.Store
+	http       *fetcher.Client
+	emitter    func(name string, data any) // 进度事件推送，nil 时不推送
+	saveDialog func(language string) (string, error)
 }
 
 // NewOPMLService 创建 OPMLService。emit 为进度事件推送函数（与 scheduler.Emitter.Emit
@@ -39,7 +42,13 @@ type OPMLService struct {
 // 其 *OPMLService 返回值会让该类型同时被当作 service 和 model，生成的 index.js
 // 出现重复导出导致前端构建失败。
 func NewOPMLService(st *store.Store, client *fetcher.Client, emit func(name string, data any)) *OPMLService {
-	return &OPMLService{store: st, http: client, emitter: emit}
+	return NewOPMLServiceWithSaveDialog(st, client, emit, defaultOPMLSaveDialog)
+}
+
+// NewOPMLServiceWithSaveDialog injects the platform file picker. An empty path
+// means cancellation; callers retain the same import and export behavior.
+func NewOPMLServiceWithSaveDialog(st *store.Store, client *fetcher.Client, emit func(string, any), dialog func(string) (string, error)) *OPMLService {
+	return &OPMLService{store: st, http: client, emitter: emit, saveDialog: dialog}
 }
 
 // ImportResult 导入结果统计。
@@ -49,7 +58,7 @@ type ImportResult struct {
 	Skipped    int `json:"skipped"`    // 已存在而跳过的订阅源数
 
 	// 新建的订阅源与分类详情，供前端增量追加（无需全量 reload）。
-	NewFeeds     []NewFeed     `json:"newFeeds"`
+	NewFeeds      []NewFeed     `json:"newFeeds"`
 	NewCategories []NewCategory `json:"newCategories"`
 }
 
@@ -76,6 +85,20 @@ type NewCategory struct {
 // 导入仅根据 OPML 元信息建源，不发起网络抓取；文章将在下次调度或手动刷新时拉取。
 // 整个导入过程在一个数据库事务中完成。
 func (s *OPMLService) ImportOPML(content string) (ImportResult, error) {
+	return ImportOPMLContext(s.ctx, s, content)
+}
+
+// ImportOPMLContext lets a native window own the import lifetime.
+func ImportOPMLContext(parent context.Context, s *OPMLService, content string) (ImportResult, error) {
+	ctx, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	defer done()
+	return s.importOPML(ctx, content)
+}
+
+func (s *OPMLService) importOPML(ctx context.Context, content string) (ImportResult, error) {
 	if strings.TrimSpace(content) == "" {
 		return ImportResult{}, errors.New(i18n.T(backendLanguage(s.store), "opml.contentEmpty"))
 	}
@@ -114,6 +137,9 @@ func (s *OPMLService) ImportOPML(content string) (ImportResult, error) {
 	}
 	res.NewFeeds = newFeeds
 	res.NewCategories = newCategories
+	if err := ctx.Err(); err != nil {
+		return ImportResult{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return res, fmt.Errorf("failed to commit transaction: %w", err)
 	}
@@ -128,6 +154,15 @@ func (s *OPMLService) ImportOPML(content string) (ImportResult, error) {
 // 用 Client.Fetch 而非 Client.Get：前者的 Accept 头含 application/xml、text/xml
 // （OPML 是 XML），且 10 MiB 的响应上限对订阅列表足够；后者面向图片下载。
 func (s *OPMLService) ImportOPMLFromURL(rawURL string) (ImportResult, error) {
+	return ImportOPMLURLContext(s.ctx, s, rawURL)
+}
+
+func ImportOPMLURLContext(parent context.Context, s *OPMLService, rawURL string) (ImportResult, error) {
+	request, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	defer done()
 	lang := backendLanguage(s.store)
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
@@ -140,14 +175,14 @@ func (s *OPMLService) ImportOPMLFromURL(rawURL string) (ImportResult, error) {
 		return ImportResult{}, errors.New(i18n.T(lang, "opml.clientUnavailable"))
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), opmlFetchTimeout)
+	ctx, cancel := context.WithTimeout(request, opmlFetchTimeout)
 	defer cancel()
 	res, err := s.http.Fetch(ctx, rawURL, fetcher.ConditionalHeaders{})
 	if err != nil {
 		return ImportResult{}, i18n.Error(lang, "opml.fetchFailed", err)
 	}
 	// 空响应（含服务端无视空校验头硬回 304 的情形）交给 ImportOPML 的空内容分支报错。
-	return s.ImportOPML(string(res.Body))
+	return s.importOPML(ctx, string(res.Body))
 }
 
 // isHTTPURL 仅接受带主机名的 http/https 地址，挡掉 file:// 等本地协议与相对路径。
@@ -273,29 +308,38 @@ func (s *OPMLService) emitProgress(res *ImportResult, processed, total int) {
 // ExportOPML 将当前全部分类与订阅源导出为 OPML：弹出系统保存对话框选择位置后写盘。
 // 用户取消返回 (false, nil)；成功返回 (true, nil)。
 func (s *OPMLService) ExportOPML() (bool, error) {
+	ctx, done, err := s.operations.Begin(s.ctx)
+	if err != nil {
+		return false, err
+	}
+	defer done()
 	out, err := s.buildOPML()
 	if err != nil {
 		return false, err
 	}
-	app := application.Get()
-	if app == nil {
+	if s.saveDialog == nil {
 		return false, errors.New(i18n.T(backendLanguage(s.store), "app.unavailable"))
 	}
-	dest, err := app.Dialog.SaveFile().
-		SetMessage(i18n.T(backendLanguage(s.store), "opml.export")).
-		SetFilename("clip-feeds.opml").
-		AddFilter(i18n.T(backendLanguage(s.store), "opml.fileFilter"), "*.opml").
-		PromptForSingleSelection()
+	dest, err := s.saveDialog(backendLanguage(s.store))
 	if err != nil {
 		return false, err
 	}
 	if dest == "" {
 		return false, nil // 用户取消
 	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if err := os.WriteFile(dest, []byte(out), 0o644); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+func StopOPMLRequests(s *OPMLService) {
+	if s != nil {
+		s.operations.Stop()
+	}
 }
 
 // buildOPML 生成当前订阅的 OPML 文本。

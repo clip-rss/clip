@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/internal/i18n"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/secret"
 	"github.com/clip-rss/clip/internal/store"
 	"github.com/clip-rss/clip/internal/webdav"
@@ -16,8 +17,10 @@ const webdavTimeout = 90 * time.Second
 
 // WebDAVConfigService WebDAV 凭据与连接管理服务。
 type WebDAVConfigService struct {
-	store *store.Store
-	vault *WebDAVVault
+	operations lifetime.Group
+	ctx        context.Context
+	store      *store.Store
+	vault      *WebDAVVault
 }
 
 // NewWebDAVConfigService 创建 WebDAV 配置服务。
@@ -107,6 +110,15 @@ type ConnectionTestResult struct {
 // 传入的是**尚未保存**的表单配置：用户改完就点测试，不该先被迫保存。
 // 密码留空时回落到已存的密码。
 func (s *WebDAVConfigService) TestWebDAVConnection(cfg WebDAVInput) (ConnectionTestResult, error) {
+	return TestWebDAVConnectionContext(s.ctx, s, cfg)
+}
+
+func TestWebDAVConnectionContext(parent context.Context, s *WebDAVConfigService, cfg WebDAVInput) (ConnectionTestResult, error) {
+	request, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return ConnectionTestResult{}, err
+	}
+	defer done()
 	if s.vault == nil {
 		return ConnectionTestResult{}, credentialStoreUnavailable(s.store)
 	}
@@ -119,7 +131,7 @@ func (s *WebDAVConfigService) TestWebDAVConnection(cfg WebDAVInput) (ConnectionT
 		return failedTest("connect", err, backendLanguage(s.store)), nil
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), webdavTimeout)
+	ctx, cancel := context.WithTimeout(request, webdavTimeout)
 	defer cancel()
 
 	testDir := "clip/"
@@ -134,6 +146,12 @@ func (s *WebDAVConfigService) TestWebDAVConnection(cfg WebDAVInput) (ConnectionT
 	_ = client.Delete(ctx, probe)
 
 	return ConnectionTestResult{OK: true}, nil
+}
+
+func StopWebDAVRequests(s *WebDAVConfigService) {
+	if s != nil {
+		s.operations.Stop()
+	}
 }
 
 // GetWebDAVClient 返回当前配置的 WebDAV 客户端，供其他服务使用。

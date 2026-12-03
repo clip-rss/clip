@@ -1,0 +1,6 @@
+{
+  "article_url": "https://example.com/news/article?view=reader",
+  "content": "<h1>RSS 摘要（合成样本）</h1><p>这是 content 中的摘要。切换到全文后，应显示独立的 full_content，原始 JSON 不会被修改。</p><p><a href='../guide'>相对链接</a></p>",
+  "full_content": "<h1>独立全文（合成样本）</h1><p>这是 full_content 中的正文。<a href='#details'>跳转到详情</a>，或<a href='../guide'>打开相对链接</a>。</p><h2 id='details'>详情</h2><p>繁體中文 English 👋，<strong>粗体</strong>和<em>斜体</em>。</p><video controls><source src='../movie.mp4' type='video/mp4'>这是视频替代文字；example.com 地址用于检查解析规则，不是可播放视频。</video><iframe src='/embed'>不支持的嵌入保留提示与原文入口。</iframe>",
+  "use_full_content": false
+}

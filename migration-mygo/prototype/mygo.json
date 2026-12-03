@@ -1,0 +1,9 @@
+{
+  "name": "Clip Phase00 Probe",
+  "slug": "clip-phase00-probe",
+  "identifier": "io.github.cliprss.clip.phase00",
+  "version": "0.9.0",
+  "main": ".",
+  "out": "output/build",
+  "macos": { "minimumSystemVersion": "12.0" }
+}

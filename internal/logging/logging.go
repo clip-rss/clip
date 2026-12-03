@@ -64,13 +64,30 @@ var (
 // 失败时降级为写 stderr 并返回错误，绝不静默归零：静默归零会重演生产环境
 // io.Discard 的黑洞，让排障者以为「有日志」却什么都拿不到。
 func Init() error {
-	mu.Lock()
-	defer mu.Unlock()
-
 	dir, err := Dir()
 	if err != nil {
+		mu.Lock()
+		defer mu.Unlock()
 		fallback()
 		return fmt.Errorf("logging: resolve log dir: %w", err)
+	}
+	return InitAt(dir)
+}
+
+// InitAt starts process logging in an explicitly selected data directory.
+// The caller owns Close and must initialize logging before starting services.
+func InitAt(dir string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if file != nil {
+		return fmt.Errorf("logging: session already initialized")
+	}
+	if strings.TrimSpace(dir) == "" {
+		return fmt.Errorf("logging: empty log directory")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		fallback()
+		return fmt.Errorf("logging: create log dir: %w", err)
 	}
 
 	path := newSessionPath(dir)

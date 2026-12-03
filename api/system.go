@@ -15,9 +15,9 @@ import (
 
 	"github.com/clip-rss/clip/internal/fetcher"
 	"github.com/clip-rss/clip/internal/i18n"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/logging"
 	"github.com/clip-rss/clip/internal/store"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // 更新日志抓取的上限。fetcher.Client 自带重试，这里的超时覆盖含重试的整轮。
@@ -31,7 +31,11 @@ const downloadImageMaxBytes = 50 << 20
 
 // SystemService 提供与运行平台相关的信息，暴露给前端用于平台差异化渲染。
 type SystemService struct {
-	Window application.Window
+	operations   lifetime.Group
+	ctx          context.Context
+	platform     SystemPlatform
+	setTheme     func(string)
+	logDirectory string
 
 	// CheckUpdateFn 由 main.go 延迟注入，触发「检查更新」流程（弹 Software Update
 	// 窗口并只做检查）。前端调 SystemService.CheckForUpdates() 即可触发。
@@ -66,6 +70,46 @@ type SystemService struct {
 	HTTPClient *fetcher.Client
 }
 
+type SystemPlatform interface {
+	OpenDirectory(path string) error
+	SaveImage(language, filename string) (string, error)
+}
+
+// UpdatePlatform owns framework update UI and check state. Release discovery,
+// installation and the native updater protocol remain platform responsibilities.
+type UpdatePlatform interface {
+	Check()
+	CheckSilent()
+	ConfirmedNoUpdate() bool
+}
+
+func ConfigureSystemUpdates(s *SystemService, platform UpdatePlatform) {
+	if platform == nil {
+		s.CheckUpdateFn, s.CheckSilentFn, s.NoUpdateFn = nil, nil, nil
+		return
+	}
+	s.CheckUpdateFn, s.CheckSilentFn, s.NoUpdateFn = platform.Check, platform.CheckSilent, platform.ConfirmedNoUpdate
+}
+
+// ConfigureSystemPlatform is assembly-only; it does not add a bound API method.
+func ConfigureSystemPlatform(s *SystemService, p SystemPlatform) { s.platform = p }
+
+// ConfigureSystemTheme injects the window-specific title-bar adapter at assembly.
+func ConfigureSystemTheme(s *SystemService, apply func(string)) { s.setTheme = apply }
+
+// SetTheme applies the title-bar theme through the current window adapter.
+func (s *SystemService) SetTheme(mode string) {
+	if s.setTheme != nil {
+		s.setTheme(mode)
+	}
+}
+func (s *SystemService) systemPlatform() SystemPlatform {
+	if s.platform != nil {
+		return s.platform
+	}
+	return defaultSystemPlatform()
+}
+
 // Platform 返回当前运行的操作系统标识。
 //
 // 仅区分本项目支持的两个桌面平台：
@@ -84,7 +128,7 @@ func (s *SystemService) Version() string {
 }
 
 // CheckForUpdates 供前端调用（如设置-关于页的「检查更新」按钮），触发与菜单
-// 「Check for Updates…」相同的更新流程：弹出 Software Update 窗口 + 只做检查。
+// 「Check for Updates…」相同的检查流程，结果由各平台展示。
 func (s *SystemService) CheckForUpdates() {
 	if s.CheckUpdateFn != nil {
 		s.CheckUpdateFn()
@@ -107,6 +151,15 @@ func (s *SystemService) CheckForUpdatesSilent() {
 //
 // 抓取失败时若存有本版本的缓存则回退返回缓存，让离线状态下仍能查看更新日志。
 func (s *SystemService) FetchChangelog() (string, error) {
+	return FetchChangelogContext(s.ctx, s)
+}
+
+func FetchChangelogContext(parent context.Context, s *SystemService) (string, error) {
+	ctx, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	cache, cached := s.changelogCache()
 	noUpdate := s.NoUpdateFn != nil && s.NoUpdateFn()
 
@@ -116,7 +169,7 @@ func (s *SystemService) FetchChangelog() (string, error) {
 		return cache.Markdown, nil
 	}
 
-	md, err := s.fetchChangelogRemote()
+	md, err := s.fetchChangelogRemote(ctx)
 	if err != nil {
 		if cached {
 			return cache.Markdown, nil
@@ -159,7 +212,7 @@ func (s *SystemService) changelogCache() (store.ChangelogCache, bool) {
 // 走注入的 fetcher.Client 而非自建裸客户端：ChangelogURL 指向 raw.githubusercontent.com，
 // 在部分网络环境下需要代理才能访问，而代理配置只存在于这个共享客户端上。顺带也拿到了
 // 它的重试与统一超时。
-func (s *SystemService) fetchChangelogRemote() (string, error) {
+func (s *SystemService) fetchChangelogRemote(parent context.Context) (string, error) {
 	lang := i18n.English
 	if s.LanguageFn != nil {
 		lang = s.LanguageFn()
@@ -170,7 +223,7 @@ func (s *SystemService) fetchChangelogRemote() (string, error) {
 	if s.HTTPClient == nil {
 		return "", errors.New(i18n.T(lang, "changelog.clientUnavailable"))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), changelogFetchTimeout)
+	ctx, cancel := context.WithTimeout(parent, changelogFetchTimeout)
 	defer cancel()
 	body, _, err := s.HTTPClient.Get(ctx, s.ChangelogURL)
 	if err != nil {
@@ -187,7 +240,13 @@ func (s *SystemService) fetchChangelogRemote() (string, error) {
 // 实现方式：尝试连接 Google Public DNS (8.8.8.8:53)，超时 2 秒。
 // 该方法简单快速，但无法区分"本地网络正常但外网不通"的情况。
 func (s *SystemService) IsOnline() bool {
-	conn, err := net.DialTimeout("udp", "8.8.8.8:53", 2*time.Second)
+	ctx, done, err := s.operations.Begin(s.ctx)
+	if err != nil {
+		return false
+	}
+	defer done()
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.DialContext(ctx, "udp", "8.8.8.8:53")
 	if err != nil {
 		return false
 	}
@@ -211,15 +270,17 @@ func (s *SystemService) OpenLogDir() error {
 	if s.LanguageFn != nil {
 		lang = s.LanguageFn()
 	}
-	dir, err := logging.Dir()
+	dir := s.logDirectory
+	var err error
+	if dir == "" {
+		dir, err = logging.Dir()
+	} else {
+		err = os.MkdirAll(dir, 0755)
+	}
 	if err != nil {
 		return i18n.Error(lang, "log.openDirFailed", err)
 	}
-	app := application.Get()
-	if app == nil {
-		return errors.New(i18n.T(lang, "app.unavailable"))
-	}
-	if err := app.Browser.OpenFile(dir); err != nil {
+	if err := s.systemPlatform().OpenDirectory(dir); err != nil {
 		return i18n.Error(lang, "log.openDirFailed", err)
 	}
 	return nil
@@ -242,6 +303,16 @@ func (s *SystemService) Log(level, scope, message string) {
 // 返回 (true, nil) 表示已保存；(false, nil) 表示用户取消；(false, err) 表示失败。
 // 文件名从 URL 路径推断，无法推断时回退为 "image"；扩展名缺失时按 Content-Type 补全。
 func (s *SystemService) DownloadImage(rawURL, referer string) (bool, error) {
+	return DownloadImageContext(s.ctx, s, rawURL, referer)
+}
+
+// DownloadImageContext lets native reader ownership cancel a pending save.
+func DownloadImageContext(parent context.Context, s *SystemService, rawURL, referer string) (bool, error) {
+	request, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return false, err
+	}
+	defer done()
 	lang := i18n.English
 	if s.LanguageFn != nil {
 		lang = s.LanguageFn()
@@ -254,13 +325,8 @@ func (s *SystemService) DownloadImage(rawURL, referer string) (bool, error) {
 		return false, errors.New(i18n.T(lang, "image.urlEmpty"))
 	}
 
-	app := application.Get()
-	if app == nil {
-		return false, errors.New(i18n.T(lang, "app.unavailable"))
-	}
-
 	// 先下载，再弹保存对话框：避免用户选完路径后才发现下载失败。
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(request, 30*time.Second)
 	defer cancel()
 	resp, err := s.HTTPClient.FetchMedia(ctx, rawURL, referer, nil)
 	if err != nil {
@@ -271,28 +337,42 @@ func (s *SystemService) DownloadImage(rawURL, referer string) (bool, error) {
 		return false, i18n.Error(lang, "image.downloadFailed",
 			fmt.Errorf("unexpected status %s", resp.Status))
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, downloadImageMaxBytes))
+	if resp.ContentLength > downloadImageMaxBytes {
+		return false, i18n.Error(lang, "image.downloadFailed", fmt.Errorf("image exceeds 50 MiB"))
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, downloadImageMaxBytes+1))
 	if err != nil {
 		return false, i18n.Error(lang, "image.downloadFailed", err)
+	}
+	if int64(len(body)) > downloadImageMaxBytes {
+		return false, i18n.Error(lang, "image.downloadFailed", fmt.Errorf("image exceeds 50 MiB"))
 	}
 	contentType := resp.Header.Get("Content-Type")
 
 	filename := imageFilename(rawURL, contentType)
-	dest, err := app.Dialog.SaveFile().
-		SetMessage(i18n.T(lang, "image.save")).
-		SetFilename(filename).
-		AddFilter(i18n.T(lang, "image.fileFilter"), "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.svg;*.avif;*.bmp").
-		PromptForSingleSelection()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	dest, err := s.systemPlatform().SaveImage(lang, filename)
 	if err != nil {
 		return false, err
 	}
 	if dest == "" {
 		return false, nil // 用户取消
 	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if err := os.WriteFile(dest, body, 0o644); err != nil {
 		return false, i18n.Error(lang, "image.writeFailed", err)
 	}
 	return true, nil
+}
+
+func StopSystemRequests(s *SystemService) {
+	if s != nil {
+		s.operations.Stop()
+	}
 }
 
 // imageFilename 从图片 URL 推断一个合理的保存文件名。

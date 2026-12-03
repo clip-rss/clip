@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/clip-rss/clip/internal/fetcher"
 	"github.com/clip-rss/clip/internal/fonts"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/logging"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // 远程字体目录清单 URL：clip-font 仓库**最新 release** 里的 manifest.json。
@@ -63,22 +64,72 @@ const fontCatalogVersion = 1
 
 // FontService 远程字体目录服务。
 type FontService struct {
-	fetch      *fetcher.Client
-	dl         *http.Client
-	catalogURL string
+	operations     lifetime.Group
+	fetch          *fetcher.Client
+	dl             *http.Client
+	catalogURL     string
+	previewBaseURL string
 	// fontDir 覆盖字体根目录，仅测试用；空值时用 fonts.Dir()。
-	fontDir string
+	fontDir       string
+	ctx           context.Context
+	emit          func(string, any)
+	openDirectory func(string) error
+}
+
+// ConfigureFontSources lets the isolated desktop review use a local catalog
+// and preview fixture. Live assembly retains the established clip-font URLs.
+func ConfigureFontSources(s *FontService, catalogURL, previewBaseURL string) {
+	s.catalogURL, s.previewBaseURL = catalogURL, previewBaseURL
 }
 
 // NewFontService 创建 FontService。fetch 用于拉清单（复用抓取的代理 / UA / 超时），
 // dl 用于下字体资产（updatesrc 的弱网客户端），两者用途不同故分开注入。
 func NewFontService(fetch *fetcher.Client, dl *http.Client) *FontService {
-	return &FontService{fetch: fetch, dl: dl, catalogURL: fontCatalogURL}
+	return NewFontServiceWithPlatform(fetch, dl, defaultFontPlatform())
+}
+
+type FontPlatform struct {
+	Context       context.Context
+	Directory     string
+	Emit          func(string, any)
+	OpenDirectory func(string) error
+}
+
+func NewFontServiceWithPlatform(fetch *fetcher.Client, dl *http.Client, platform FontPlatform) *FontService {
+	// Catalogs follow the same GitHub redirects and live proxy as font assets.
+	// Keep feed request timeouts independent from this download workflow.
+	if dl != nil {
+		fetch = fetcher.NewClient(fetcher.WithHTTPClient(dl))
+	}
+	return &FontService{fetch: fetch, dl: dl, catalogURL: fontCatalogURL, fontDir: platform.Directory, ctx: platform.Context, emit: platform.Emit, openDirectory: platform.OpenDirectory}
+}
+func (s *FontService) requestContext() context.Context {
+	if s.ctx != nil {
+		return s.ctx
+	}
+	return context.Background()
 }
 
 // FetchFontCatalog 拉取并解析远程字体目录清单。
 func (s *FontService) FetchFontCatalog() (*FontCatalog, error) {
-	body, _, err := s.fetch.Get(context.Background(), s.catalogURL)
+	return FetchFontCatalogContext(s.requestContext(), s)
+}
+
+// FetchFontCatalogContext gives native views a per-request cancellation scope
+// without changing the legacy bound API.
+func FetchFontCatalogContext(parent context.Context, s *FontService) (*FontCatalog, error) {
+	ctx, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return s.fetchFontCatalog(ctx)
+}
+
+func (s *FontService) fetchFontCatalog(ctx context.Context) (*FontCatalog, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	body, _, err := s.fetch.Get(ctx, s.catalogURL)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +155,16 @@ const FontDownloadProgressEvent = "fonts:download:progress"
 // 目录现取现用、不缓存：清单可能随 release 更新，缓存会让「装某款字体」和「看到它
 // 在列表里」的版本错位。进度按累计字节数推送 FontDownloadProgressEvent。
 func (s *FontService) DownloadFont(id string) error {
-	cat, err := s.FetchFontCatalog()
+	return DownloadFontContext(s.requestContext(), s, id)
+}
+
+func DownloadFontContext(parent context.Context, s *FontService, id string) error {
+	ctx, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return err
+	}
+	defer done()
+	cat, err := s.fetchFontCatalog(ctx)
 	if err != nil {
 		return err
 	}
@@ -137,10 +197,18 @@ func (s *FontService) DownloadFont(id string) error {
 	if err != nil {
 		return err
 	}
-	app := application.Get()
-	return fonts.Download(context.Background(), s.dl, dir, def.ID, files, func(done, total int64) {
-		emitFontProgress(app, id, done, total)
+	return fonts.Download(ctx, s.dl, dir, def.ID, files, func(done, total int64) {
+		if ctx.Err() == nil {
+			emitFontProgress(s.emit, id, done, total)
+		}
 	})
+}
+
+// StopFontRequests is assembly-only and waits for download cleanup and callbacks.
+func StopFontRequests(s *FontService) {
+	if s != nil {
+		s.operations.Stop()
+	}
 }
 
 // installDir 返回字体根目录：测试注入的 fontDir 优先，否则用 fonts.Dir()。
@@ -159,6 +227,36 @@ func (s *FontService) ListInstalledFonts() ([]fonts.Installed, error) {
 		return nil, err
 	}
 	return fonts.List(dir)
+}
+
+// FetchFontPreviewContext uses the same repository and proxy as the legacy
+// preview. Catalog paths cannot redirect a preview to an arbitrary host.
+func FetchFontPreviewContext(parent context.Context, s *FontService, id string) ([]byte, error) {
+	ctx, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	catalog, err := s.fetchFontCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, font := range catalog.Fonts {
+		if font.ID != id {
+			continue
+		}
+		name := strings.TrimSpace(font.Preview)
+		if name == "" || strings.ContainsAny(name, ":\\?#") || strings.HasPrefix(name, "/") || path.Clean(name) != name || strings.HasPrefix(name, "../") {
+			return nil, fmt.Errorf("fonts: invalid preview path")
+		}
+		base := s.previewBaseURL
+		if base == "" {
+			base = "https://raw.githubusercontent.com/clip-rss/clip-font/main/"
+		}
+		data, _, err := s.fetch.Get(ctx, base+name)
+		return data, err
+	}
+	return nil, fmt.Errorf("fonts: unknown font id %q", id)
 }
 
 // DeleteFont 删除指定字体族的整目录（卸载）。目标不存在时返回 nil（幂等）。
@@ -183,11 +281,10 @@ func (s *FontService) OpenFontDirectory(id string) error {
 	if err != nil {
 		return err
 	}
-	app := application.Get()
-	if app == nil {
+	if s.openDirectory == nil {
 		return fmt.Errorf("fonts: app not initialized, cannot open directory")
 	}
-	return app.Browser.OpenFile(target)
+	return s.openDirectory(target)
 }
 
 // assetName 取清单里 files[].file 的裸文件名。
@@ -208,8 +305,8 @@ func assetName(file string) string {
 
 // emitFontProgress 推一条下载进度事件。percent 由后端算好，前端不必处理 total 为 0
 // （资产大小未知）时的兜底。与 emitRestoreProgress 同构。
-func emitFontProgress(app *application.App, id string, downloaded, total int64) {
-	if app == nil {
+func emitFontProgress(emit func(string, any), id string, downloaded, total int64) {
+	if emit == nil {
 		return
 	}
 	percent := 0
@@ -219,7 +316,7 @@ func emitFontProgress(app *application.App, id string, downloaded, total int64) 
 	if percent > 100 {
 		percent = 100
 	}
-	app.Event.Emit(FontDownloadProgressEvent, map[string]any{
+	emit(FontDownloadProgressEvent, map[string]any{
 		"id":         id,
 		"downloaded": downloaded,
 		"total":      total,

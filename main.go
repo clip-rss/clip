@@ -16,15 +16,12 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/api"
-	"github.com/clip-rss/clip/internal/fetcher"
 	"github.com/clip-rss/clip/internal/fontproxy"
-	"github.com/clip-rss/clip/internal/fonts"
 	"github.com/clip-rss/clip/internal/i18n"
 	"github.com/clip-rss/clip/internal/logging"
 	"github.com/clip-rss/clip/internal/mediaproxy"
 	"github.com/clip-rss/clip/internal/notify"
-	"github.com/clip-rss/clip/internal/scheduler"
-	"github.com/clip-rss/clip/internal/secret"
+	clipruntime "github.com/clip-rss/clip/internal/runtime"
 	"github.com/clip-rss/clip/internal/store"
 	"github.com/clip-rss/clip/internal/updatesrc"
 
@@ -557,99 +554,39 @@ func main() {
 	cleanOrphanedUpdateDirs()
 
 	// 数据层。
-	st, err := store.New()
+	paths, err := clipruntime.ResolvePaths()
 	if err != nil {
-		log.Fatalf("failed to init store: %v", err)
+		log.Fatalf("failed to resolve data paths: %v", err)
 	}
-
-	// 读取设置以决定窗口启动行为（最小化等）。读取失败时退回默认值。
-	settings, _ := st.GetSettings()
-
-	// 会话头：为每份日志钉上排障所需的环境快照（版本 / 平台 / 配置目录 / 代理是否启用）。
-	logging.SessionHeader(currentVersion, runtime.GOOS, filepath.Dir(st.Path()),
-		settings.ProxyHost != "" && settings.ProxyPort > 0)
-
-	// 通知服务（需同时注册为 application.Service 并注入调度器）。
 	notifSvc := notifications.New()
-	notifSender := wailsNotifSender{ns: notifSvc}
-	notifier := notify.NewService(st, notifSender)
-
 	dockService := dock.New()
-
-	// 抓取与调度层。
-	ft := fetcher.New()
-	// updProxy 是软件更新专用的代理配置，与抓取共用用户设置里的同一份代理，
-	// 但持有独立的 Transport（更新下载是长连接大文件，不该与 feed 抓取共享连接池）。
 	updProxy := &updatesrc.Proxy{}
-	if settings.ProxyHost != "" && settings.ProxyPort > 0 {
-		ft.Client().SetProxy(settings.ProxyHost, settings.ProxyPort)
-		updProxy.SetProxy(settings.ProxyHost, settings.ProxyPort)
-	}
-	sch := scheduler.New(st, ft,
-		scheduler.WithEmitter(wailsEmitter{}),
-		scheduler.WithNotifier(notifier),
-		scheduler.WithConfig(scheduler.Config{
-			DefaultInterval: time.Duration(settings.DefaultUpdateInterval) * time.Minute,
-		}),
-	)
-
-	// 凭据加密器。密钥与数据库同目录（<configDir>/clip/.synckey）。
-	//
-	// 失败不致命：只关掉备份功能，其余功能与它无关。WebDAVConfigService 收到 nil
-	// 会让涉及凭据的方法返回明确错误，而不是崩在 nil 解引用上。
-	var cipher *secret.Cipher
-	if c, err := secret.NewCipher(filepath.Join(filepath.Dir(st.Path()), secret.KeyFileName)); err != nil {
-		logging.Printf("app", "failed to init credential cipher, backup disabled: %v", err)
-	} else {
-		cipher = c
-	}
-
-	// 绑定服务（暴露给前端）。
-	//
-	// settingsSvc 提成变量：需要它来下发更新间隔到订阅源与调度器。
-	// 两个代理接收者都要传：抓取客户端与更新下载源各自持有 Transport，漏掉任一个都会
-	// 出现「抓 feed 走代理、下更新包不走」这种一半生效的状态。
-	settingsSvc := api.NewSettingsService(st, sch, ft.Client(), updProxy)
-	webdavConfigSvc := api.NewWebDAVConfigService(st, cipher)
-	opmlSvc := api.NewOPMLService(st, ft.Client(), wailsEmitter{}.Emit)
-	opmlBackupSvc := api.NewOPMLBackupService(st, webdavConfigSvc, opmlSvc)
-
-	// itemSvc 提成变量：注入抓取器以支持「获取全文」。
-	// 与订阅抓取共用同一个 Fetcher —— 代理、超时、WAF 挑战求解、cookie jar 都跟着走，
-	// 不再另起第二条 HTTP 路径。
-	itemSvc := api.NewItemService(st, ft)
-
-	sysSvc := &api.SystemService{
-		AppVersion:      currentVersion,
-		ChangelogURL:    changelogURL,
-		Store:           st,
-		OnlineChangedFn: func(online bool) { sch.SetOfflineMode(!online) },
-		LanguageFn: func() string {
-			if current, err := st.GetSettings(); err == nil {
-				return current.Language
-			}
-			return "en"
-		},
-		HTTPClient: ft.Client(),
-	}
-	// 正文媒体代理：正文图片由 app 代抓，国内 CDN 的防盗链会按 Referer
-	// 判定，必须由服务端补上文章源站的 Referer。挂在资产服务器中间件链的最前面，
-	// 只接管 /__clip/media，其余请求（页面、HMR）原样透传。
-	// 复用抓取客户端，因此用户配置的代理对正文图片同样生效。
-	mediaProxy := mediaproxy.New(ft.Client())
-
-	// 字体资产下载客户端：与更新下载源同一个 Proxy 接收者，因此用户在设置里改代理后
-	// 字体下载一并跟随，不会出现「更新走代理、下字体不走」。清单抓取仍走 ft.Client()。
-	fontClient := updatesrc.NewClient(updProxy)
-
-	// 字体资产供数：WebView 经 /__clip/font/<id>/<file> 读取已下载的字体文件。
-	// root 现取一次，与字体下载/扫描共用一个目录定位（fonts.Dir()）。
-	fontRoot, err := fonts.Dir()
+	platforms := api.LegacyServicePlatforms()
+	platforms.Emit = wailsEmitter{}.Emit
+	services, err := clipruntime.OpenServicesWithOptions(paths, clipruntime.ServiceOptions{
+		NotificationSender: wailsNotifSender{ns: notifSvc}, Platforms: platforms,
+		DownloadProxy: &updProxy.Proxy, Version: currentVersion, ChangelogURL: changelogURL,
+		Badge: wailsBadgeSink{service: dockService},
+	})
 	if err != nil {
-		logging.Errorf("app", "font dir unavailable, font serving disabled: %v", err)
-		fontRoot = ""
+		log.Fatalf("failed to initialize runtime: %v", err)
 	}
-	fontProxy := fontproxy.New(fontRoot)
+	defer services.Close(context.Background())
+	st, ft, sch := services.Store, services.Fetcher, services.Scheduler
+	settings, _ := st.GetSettings()
+	logging.SessionHeader(currentVersion, runtime.GOOS, paths.Root,
+		settings.ProxyHost != "" && settings.ProxyPort > 0)
+	if services.CredentialError != nil {
+		logging.Printf("app", "failed to init credential cipher, backup disabled: %v", services.CredentialError)
+	}
+	unsubscribeEvents := services.Events.Subscribe(context.Background(), clipruntime.HostFuncs{}, wailsEmitter{}.Emit)
+	defer unsubscribeEvents()
+	serviceGraph := services.Business
+	settingsSvc, webdavConfigSvc := serviceGraph.Settings, serviceGraph.WebDAV
+	opmlSvc, opmlBackupSvc := serviceGraph.OPML, serviceGraph.OPMLBackup
+	itemSvc, sysSvc := serviceGraph.Items, serviceGraph.System
+	mediaProxy := mediaproxy.New(ft.Client())
+	fontProxy := fontproxy.New(paths.Fonts)
 
 	app := application.New(application.Options{
 		Name:        "clip",
@@ -673,15 +610,15 @@ func main() {
 		},
 		Services: []application.Service{
 			application.NewService(sysSvc),
-			application.NewService(api.NewFeedService(st, ft, sch)),
+			application.NewService(serviceGraph.Feeds),
 			application.NewService(itemSvc),
-			application.NewService(api.NewCategoryService(st)),
+			application.NewService(serviceGraph.Categories),
 			application.NewService(settingsSvc),
 			application.NewService(webdavConfigSvc),
 			application.NewService(opmlSvc),
 			application.NewService(opmlBackupSvc),
 			application.NewService(notifSvc),
-			application.NewService(api.NewFontService(ft.Client(), fontClient)),
+			application.NewService(serviceGraph.Fonts),
 			application.NewService(dockService),
 		},
 	})
@@ -720,9 +657,7 @@ func main() {
 	}
 
 	updCtrl := newUpdateController(app, app.Updater, updWin, currentVersion)
-	sysSvc.CheckUpdateFn = updCtrl.check
-	sysSvc.CheckSilentFn = updCtrl.checkSilent
-	sysSvc.NoUpdateFn = updCtrl.confirmedNoUpdate
+	api.ConfigureSystemUpdates(sysSvc, wailsUpdatePlatform{controller: updCtrl})
 
 	menu := application.DefaultApplicationMenu()
 
@@ -789,15 +724,16 @@ func main() {
 	// 启动后台调度（此时 application.Get() 已可用于事件推送）。
 	// WebView 尚未上报 navigator.onLine 前按离线处理，避免断网启动时先发出一轮请求。
 	sch.SetOfflineMode(true)
-	sch.Start(context.Background())
+	if err := services.Start(context.Background()); err != nil {
+		log.Fatalf("failed to start runtime: %v", err)
+	}
 
 	// OPML 云备份为纯手动触发，无后台任务需要启动。
 
 	// 退出时优雅停机：先停调度，打断可能在进行的手动备份，再关数据库，最后关日志文件。
 	app.OnShutdown(func() {
-		sch.Stop()
-		api.StopOPMLBackup(opmlBackupSvc)
-		_ = st.Close()
+		unsubscribeEvents()
+		_ = services.Close(context.Background())
 		_ = logging.Close()
 	})
 
@@ -819,7 +755,7 @@ func main() {
 		saveWindowSize(st, mainWindow)
 	})
 
-	sysSvc.Window = mainWindow
+	api.ConfigureLegacySystemWindow(sysSvc, mainWindow)
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

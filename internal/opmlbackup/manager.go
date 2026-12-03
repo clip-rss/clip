@@ -220,12 +220,18 @@ func (m *Manager) List(ctx context.Context, remote Remote) ([]BackupInfo, error)
 
 // Restore 从指定备份恢复订阅：下载 OPML → 导入。
 func (m *Manager) Restore(ctx context.Context, remote Remote, id string) (ImportResult, error) {
-	remotePath := remoteDir + id
+	remotePath, err := backupRemotePath(id)
+	if err != nil {
+		return ImportResult{}, err
+	}
 
 	// 下载备份文件
 	data, _, err := remote.Get(ctx, remotePath)
 	if err != nil {
 		return ImportResult{}, fmt.Errorf("下载备份失败: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return ImportResult{}, err
 	}
 
 	// 导入 OPML

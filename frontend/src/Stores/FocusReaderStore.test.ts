@@ -36,6 +36,7 @@ const baseSettings: Settings = {
   proxyHost: '',
   proxyPort: 0,
   reduceMotion: false,
+  liquidGlass: true,
   showFocusIndicator: true,
   readerFontFamily: 'serif',
   readerFontSize: 20,
@@ -45,6 +46,7 @@ const baseSettings: Settings = {
   focusFontFamily: 'sans',
   focusFontSize: 16,
   focusLineHeight: 1.8,
+  focusWidth: '800',
   focusBackground: 'default',
 }
 

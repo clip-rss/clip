@@ -20,7 +20,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clip-rss/clip/internal/updatesrc"
+	updatesrc "github.com/clip-rss/clip/internal/download"
 )
 
 // File 描述一个待下载的字体文件。
@@ -151,6 +151,9 @@ func downloadOne(
 		}
 	}
 	// Windows 上 rename 到已存在的目标会失败；旧文件此时已确认校验不通过，直接删。
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("fonts: remove stale %s: %w", f.Name, err)
 	}

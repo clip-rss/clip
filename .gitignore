@@ -8,11 +8,19 @@
 CLAUDE.md
 AGENTS.md
 bin
+.mygo/
 frontend/dist
 frontend/node_modules
 build/linux/appimage/build
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 frontend/package.json.md5
+# Migration working notes and evidence (local only, not committed)
+.plan/
+need/
+screenshot/*/
+migration-mygo/**/*.md
+migration-mygo/prototype/output/
+clip-mygo.exe
 logs
 *.log
 npm-debug.log*

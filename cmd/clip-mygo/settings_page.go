@@ -1,0 +1,378 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"runtime"
+	"strconv"
+	"strings"
+
+	"github.com/clip-rss/clip/api"
+	"github.com/clip-rss/clip/internal/logging"
+	"github.com/clip-rss/clip/internal/opmlbackup"
+	"github.com/clip-rss/clip/internal/store"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
+)
+
+const (
+	startupFilterKey     = "native_startup_filter"
+	defaultStartupFilter = "unread"
+)
+
+type settingsPageState struct {
+	tab, proxyHost, proxyPort string
+	initialized, busy         bool
+	action                    string
+	feedback                  feedbackMessage
+	error                     string
+	webdav                    api.WebDAVInput
+	hasPassword               bool
+	retention                 float64
+	backupStatus              opmlbackup.Status
+	backups                   []opmlbackup.BackupInfo
+	confirmAction, confirmID  string
+	changelog                 string
+	changelogOpen             bool
+	changelogError            bool
+	changelogOptions          *markdown.Options
+	cache                     store.CacheStats
+	progress                  float64
+	progressLabel             string
+	feedbackRevision          uint64
+	toast                     messageToastState
+	backupToast               messageToastState
+}
+
+func (v *runtimeView) initializeSettingsPage() {
+	if v.settingsPage.initialized {
+		return
+	}
+	s := &v.settingsPage
+	s.initialized, s.retention = true, 7
+	s.proxyHost, s.proxyPort = v.settings.ProxyHost, strconv.Itoa(v.settings.ProxyPort)
+	if v.services == nil {
+		return
+	}
+	if cfg, err := v.services.Business.WebDAV.GetWebDAVConfig(); err == nil {
+		s.webdav = api.WebDAVInput{URL: cfg.URL, Username: cfg.Username}
+		s.hasPassword = cfg.HasPassword
+	} else {
+		v.setSettingsError(err.Error())
+	}
+	if cfg, err := v.services.Business.OPMLBackup.GetOPMLBackupConfig(); err == nil {
+		s.retention = float64(cfg.Retention)
+	}
+	s.backupStatus, _ = v.services.Business.OPMLBackup.GetOPMLBackupStatus()
+	s.cache, _ = v.services.Business.Settings.GetCacheStats()
+}
+
+func (v *runtimeView) closeSettingsPage() {
+	v.closeChangelog()
+	v.closeRemoteOPML()
+	if v.requests != nil {
+		v.requests.CancelSettings()
+	}
+	v.settingsPage.busy = false
+	v.settingsPage.action = ""
+	v.settingsPage.webdav.Password = ""
+	v.settingsPage.confirmAction, v.settingsPage.confirmID = "", ""
+	v.setSettingsMessage(feedbackMessage{})
+}
+
+func (v *runtimeView) settingsOperation(action string, work func(context.Context) (feedbackMessage, error), after func()) {
+	s := &v.settingsPage
+	if s.busy || v.requests == nil {
+		return
+	}
+	s.busy, s.action = true, action
+	v.setSettingsMessage(feedbackMessage{})
+	logging.Printf("settings", "management operation started")
+	s.progress, s.progressLabel = 0, ""
+	v.requests.SettingsOperation(func(ctx context.Context) func() {
+		message, err := work(ctx)
+		return func() {
+			s.busy, s.action = false, ""
+			if err != nil {
+				if action == "native.viewChangelog" {
+					s.changelogError = true
+				}
+				v.setSettingsError(err.Error())
+				logging.Warnf("settings", "management operation failed")
+				return
+			}
+			v.setSettingsMessage(message)
+			logging.Printf("settings", "management operation completed")
+			if after != nil {
+				after()
+			}
+		}
+	})
+}
+
+func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
+	v.initializeSettingsPage()
+	ui.Column(c.Key("settings-page")).Fill().MinHeight(0).Children(func() {
+		ui.Column(c.Key("settings-header")).FillWidth().Shrink(0).Padding(20, 24, 12).Gap(12).Children(func() {
+			v.settingsTabs(c)
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
+		})
+		tab := v.settingsPage.tab
+		if tab == "" {
+			tab = "general"
+		}
+		scroll := ui.Scroll(c.Key("settings-content/" + tab)).FillWidth().Grow(1).MinHeight(0).Label(v.text("settings.tabs." + tab))
+		scroll.Children(func() {
+			body := ui.Column(c).FillWidth().Padding(0, 24, 20).Gap(12)
+			if tab == "about" {
+				// Scroll children have unbounded height, so use the viewport's
+				// measured height to center the summary while retaining scrolling.
+				height := scroll.Bounds().H
+				body.Padding(20, 24).MinHeight(height).Justify(ui.Center)
+				if height == 0 {
+					c.Invalidate()
+				}
+			}
+			body.Children(func() { v.settingsContent(c) })
+		})
+	})
+	v.changelogDialog(c)
+	v.renderSettingsFeedback(c)
+}
+
+func (v *runtimeView) settingsTabs(c *ui.Context) {
+	s := &v.settingsPage
+	tabs := []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"}
+	labels := make([]string, len(tabs))
+	selected := 0
+	for i, tab := range tabs {
+		labels[i] = v.text("settings.tabs." + tab)
+		if s.tab == tab {
+			selected = i
+		}
+	}
+	v.shellSegmented(c.Key("settings-tabs"), &selected, labels...).AlignSelf(ui.Center).Wrap().Label(v.text("settings.title")).OnChange(func() {
+		s.tab, s.confirmAction, s.confirmID = tabs[selected], "", ""
+	})
+}
+
+func (v *runtimeView) settingsContent(c *ui.Context) {
+	s := &v.settingsPage
+	cancelable := s.busy
+	switch s.action {
+	// Restore stages the selected backup and reports progress inside its own
+	// button; the top cancel button is not offered for it.
+	case "settings.proxy.testBtn", "settings.backup.webdav.test", "settings.backup.opml.refresh", "native.viewChangelog", "settings.data.restoreBtn":
+		cancelable = false
+	}
+	if cancelable {
+		shellButton(c, v.text("native.cancel")).OnClick(func() {
+			if v.remoteOPML.busy {
+				v.closeRemoteOPML()
+				return
+			}
+			v.requests.CancelSettings()
+			logging.Printf("settings", "management operation canceled")
+			s.busy, s.action = false, ""
+			v.setSettingsMessage(feedbackMessage{key: "native.settingsCanceled"})
+		})
+	}
+	switch s.tab {
+	case "reading":
+		v.settingsReading(c, false)
+		v.settingsReading(c, true)
+	case "theme":
+		v.settingsChoice(c, "settings.theme.theme", "settings.theme.themeDesc", v.settings.Theme, []string{"system", "light", "dark"}, "theme.", func(value string) {
+			v.updateAppearance(func(s *store.Settings) { s.Theme = value })
+		})
+		v.settingsAccent(c)
+	case "notification":
+		badgeLabel := "native.unreadBadge"
+		badgeDescription := "settings.notification.unreadBadgeDesc"
+		if runtime.GOOS == "windows" {
+			badgeLabel = "settings.notification.unreadBadgeWin"
+			badgeDescription = "settings.notification.unreadBadgeWinDesc"
+		}
+		v.settingsChoice(c, "settings.notification.title", "settings.notification.modeDesc", v.settings.NotificationMode, []string{"each", "summary", "off"}, "settings.notification.", func(value string) {
+			v.updateAppearance(func(s *store.Settings) { s.NotificationMode = value })
+		})
+		v.settingsToggle(c, badgeLabel, badgeDescription, v.settings.ShowUnreadBadge, func(value bool) {
+			v.updateAppearance(func(s *store.Settings) { s.ShowUnreadBadge = value })
+			if err := v.services.SyncBadge(context.Background()); err != nil {
+				v.setSettingsError(err.Error())
+			}
+		})
+	case "accessibility":
+		v.settingsToggle(c, "settings.accessibility.liquidGlass", "settings.accessibility.liquidGlassDesc", v.settings.LiquidGlass, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.LiquidGlass = value }) })
+		v.settingsToggle(c, "settings.accessibility.reduceMotion", "settings.accessibility.reduceMotionDesc", v.settings.ReduceMotion, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.ReduceMotion = value }) })
+		v.settingsToggle(c, "settings.accessibility.showFocusIndicator", "settings.accessibility.showFocusIndicatorDesc", v.settings.ShowFocusIndicator, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.ShowFocusIndicator = value }) })
+	case "proxy":
+		v.settingsProxy(c)
+	case "backup":
+		v.settingsBackup(c)
+	case "data":
+		v.settingsData(c)
+	case "shortcuts":
+		v.settingsShortcuts(c)
+	case "about":
+		v.settingsAbout(c)
+	default:
+		v.settingsChoice(c, "settings.general.language", "settings.general.languageDesc", v.settings.Language, []string{"zh", "zh-TW", "en"}, "", func(value string) { v.updateAppearance(func(s *store.Settings) { s.Language = value }) })
+		v.settingsChoice(c, "settings.general.startupFilter", "settings.general.startupFilterDesc", v.startupFilter, articleFilters[:], "article.filter.", func(value string) {
+			if err := v.services.Store.SetJSONSetting(startupFilterKey, value); err != nil {
+				v.setSettingsError(err.Error())
+				return
+			}
+			v.startupFilter = value
+			v.setSettingsMessage(feedbackMessage{})
+		})
+		v.settingsChoice(c, "settings.general.updateInterval", "settings.general.updateIntervalDesc", strconv.Itoa(v.settings.DefaultUpdateInterval), []string{"30", "60", "120", "0"}, "native.interval.", func(value string) {
+			number, _ := strconv.Atoi(value)
+			v.updateAppearance(func(s *store.Settings) { s.DefaultUpdateInterval = number })
+		})
+		v.settingsChoice(c, "settings.general.maxItems", "settings.general.maxItemsDesc", strconv.Itoa(v.settings.DefaultMaxItems), []string{"50", "100", "200", "500"}, "", func(value string) {
+			number, _ := strconv.Atoi(value)
+			v.updateAppearance(func(s *store.Settings) { s.DefaultMaxItems = number })
+		})
+	}
+}
+
+func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
+	key := "settings.tabs.reading"
+	family, size, line, background := v.settings.ReaderFontFamily, v.settings.ReaderFontSize, v.settings.ReaderLineHeight, v.settings.ReaderBackground
+	if focus {
+		key = "toolbar.focusMode"
+		family, size, line, background = v.settings.FocusFontFamily, v.settings.FocusFontSize, v.settings.FocusLineHeight, v.settings.FocusBackground
+	}
+	ui.Column(c.Key(key)).FillWidth().Gap(12).Children(func() {
+		ui.Text(c, v.text(key)).FontSize(18).Bold()
+		families := []string{"sans", "serif", "mono"}
+		for _, font := range v.readerFonts {
+			families = append(families, font.id)
+		}
+		v.settingsChoice(c, "reader.settings.font", "", family, families, "", func(value string) {
+			v.updateAppearance(func(s *store.Settings) {
+				if focus {
+					s.FocusFontFamily = value
+				} else {
+					s.ReaderFontFamily = value
+				}
+			})
+			v.readerReflow = true
+		})
+		if !focus {
+			v.settingsItem(c, "settings.fonts.title", "native.settingsDescriptions.fonts", func(c *ui.Context) {
+				shellButton(c, v.text("reader.settings.fontNew")).Label(v.text("settings.fonts.title")).Disabled(v.showFontWindow == nil).OnClick(func() {
+					if v.showFontWindow != nil {
+						v.showFontWindow()
+					}
+				})
+			})
+		}
+		number := float64(size)
+		v.settingsItem(c, "reader.settings.fontSize", "", func(c *ui.Context) {
+			ui.Row(c).Width(120).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+				ui.Text(c, strconv.Itoa(int(number))).Width(32).SingleLine()
+				ui.Stepper(c.Key("size"), &number, 10, 32, 1).Label(v.text("reader.settings.fontSize")).OnChange(func() {
+					v.updateAppearance(func(s *store.Settings) {
+						if focus {
+							s.FocusFontSize = int(number)
+						} else {
+							s.ReaderFontSize = int(number)
+						}
+					})
+					v.readerReflow = true
+				})
+			})
+		})
+		v.settingsChoice(c, "reader.settings.lineHeight", "", strconv.FormatFloat(line, 'f', 1, 64), []string{"1.5", "1.8", "2.0"}, "", func(value string) {
+			height, _ := strconv.ParseFloat(value, 64)
+			v.updateAppearance(func(s *store.Settings) {
+				if focus {
+					s.FocusLineHeight = height
+				} else {
+					s.ReaderLineHeight = height
+				}
+			})
+			v.readerReflow = true
+		})
+		width := v.settings.ReaderWidth
+		if focus {
+			width = v.settings.FocusWidth
+		}
+		v.settingsChoice(c, "reader.settings.width", "", width, []string{"640", "800", "full"}, "native.readerWidth.", func(value string) {
+			v.updateAppearance(func(s *store.Settings) {
+				if focus {
+					s.FocusWidth = value
+				} else {
+					s.ReaderWidth = value
+				}
+			})
+			v.readerReflow = true
+		})
+		v.settingsChoice(c, "reader.settings.background", "", background, []string{"default", "light", "dark"}, "reader.background.", func(value string) {
+			v.updateAppearance(func(s *store.Settings) {
+				if focus {
+					s.FocusBackground = value
+				} else {
+					s.ReaderBackground = value
+				}
+			})
+		})
+		if !focus {
+			v.settingsChoice(c, "settings.reading.autoMarkRead", "settings.reading.autoMarkReadDesc", strconv.Itoa(v.settings.AutoMarkReadDelay), []string{"0", "2000", "5000", "-1"}, "native.autoMark.", func(value string) {
+				delay, _ := strconv.Atoi(value)
+				v.updateAppearance(func(s *store.Settings) { s.AutoMarkReadDelay = delay })
+				if v.requests != nil {
+					v.requests.CancelAutoRead()
+				}
+			})
+		}
+	})
+}
+
+func (v *runtimeView) settingsProxy(c *ui.Context) {
+	s := &v.settingsPage
+	v.settingsItem(c, "settings.proxy.host", "settings.proxy.hostDesc", func(c *ui.Context) {
+		ui.TextInput(c.Key("proxy-host"), &s.proxyHost).FillWidth().Label(v.text("settings.proxy.host")).Placeholder("127.0.0.1").Disabled(s.busy)
+	})
+	v.settingsItem(c, "settings.proxy.port", "", func(c *ui.Context) {
+		ui.TextInput(c.Key("proxy-port"), &s.proxyPort).Width(120).Label(v.text("settings.proxy.port")).Placeholder("8080").Disabled(s.busy)
+	})
+	ui.Row(c.Key("proxy-actions")).FillWidth().Gap(8).Children(func() {
+		v.settingsActionButton(c, "settings.proxy.testBtn", "settings.proxy.testBtn").Disabled(s.busy).OnClick(func() {
+			host, port, err := parseProxy(s.proxyHost, s.proxyPort)
+			if err != nil || host == "" {
+				v.setSettingsError(v.text("settings.proxy.error"))
+				return
+			}
+			service := v.services.Business.Settings
+			v.settingsOperation("settings.proxy.testBtn", func(ctx context.Context) (feedbackMessage, error) {
+				return feedbackMessage{key: "settings.proxy.success"}, api.TestProxyContext(ctx, service, host, port)
+			}, nil)
+		})
+		shellButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
+			host, port, err := parseProxy(s.proxyHost, s.proxyPort)
+			if err != nil {
+				v.setSettingsError(v.text("settings.proxy.error"))
+				return
+			}
+			v.updateAppearance(func(settings *store.Settings) { settings.ProxyHost, settings.ProxyPort = host, port })
+			if v.interactions.settingsError == "" {
+				v.setSettingsMessage(feedbackMessage{key: "settings.proxy.saved"})
+			}
+		})
+	})
+}
+
+func parseProxy(host, port string) (string, int, error) {
+	host, port = strings.TrimSpace(host), strings.TrimSpace(port)
+	if host == "" {
+		return "", 0, nil
+	}
+	value, err := strconv.Atoi(port)
+	if err != nil || value < 1 || value > 65535 || strings.ContainsAny(host, "/\\?#@") {
+		return "", 0, fmt.Errorf("invalid proxy")
+	}
+	return host, value, nil
+}

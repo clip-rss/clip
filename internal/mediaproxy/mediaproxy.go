@@ -19,6 +19,7 @@
 package mediaproxy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -99,7 +100,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 跟随前端断开取消上游请求：用户划走文章时不必把图抓完。
-	ctx, cancel := context.WithTimeout(r.Context(), fetchTimeout)
+	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
 	resp, err := p.client.FetchMedia(ctx, target, referer, r.Header)
@@ -108,6 +109,10 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
+	if isImage(resp.Header.Get("Content-Type")) {
+		timer := time.AfterFunc(fetchTimeout, cancel)
+		defer timer.Stop()
+	}
 
 	copyUpstreamHeaders(w.Header(), resp.Header)
 	// 只有成功响应允许长缓存。403/404 要被如实透给 WebView 渲染成裂图，但不能被
@@ -120,7 +125,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request) {
 
 	// 只有「200 + 图片 + 长度已知且不超上限」才读进内存缓存；其余（206 分段响应、
 	// 未知长度、视频）一律流式转发，避免把大文件整个吞进内存。
-	if resp.StatusCode == http.StatusOK &&
+	if r.Method == http.MethodGet && resp.StatusCode == http.StatusOK &&
 		isImage(resp.Header.Get("Content-Type")) &&
 		resp.ContentLength >= 0 && resp.ContentLength <= maxCacheableImage {
 
@@ -153,12 +158,8 @@ func writeCached(w http.ResponseWriter, r *http.Request, body []byte, contentTyp
 		w.Header().Set("Content-Type", contentType)
 	}
 	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(cacheMaxAge))
-	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
-	if r.Method == http.MethodHead {
-		return
-	}
-	_, _ = w.Write(body)
+	// Cached images retain normal Range/HEAD semantics for native decoders.
+	http.ServeContent(w, r, "image", time.Time{}, bytes.NewReader(body))
 }
 
 // copyUpstreamHeaders 透传与响应语义有关的头。

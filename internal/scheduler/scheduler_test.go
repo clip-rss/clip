@@ -345,8 +345,8 @@ func TestRefreshFeedPersistsAndEmits(t *testing.T) {
 	if _, ok := st.lastUpdated[1]; !ok {
 		t.Error("lastUpdated should be set")
 	}
-	if em.count() != 2 {
-		t.Fatalf("emitted events = %d, want 2 (refreshing + items:updated)", em.count())
+	if em.count() != 3 {
+		t.Fatalf("emitted events = %d, want 3 (refreshing + items:updated + finished)", em.count())
 	}
 	if em.events[0].name != FeedRefreshingEvent {
 		t.Errorf("first event should be feed:refreshing, got %s", em.events[0].name)
@@ -361,8 +361,8 @@ func TestRefreshFeedPersistsAndEmits(t *testing.T) {
 	if res2.NewItems != 0 {
 		t.Errorf("second refresh new items = %d, want 0", res2.NewItems)
 	}
-	if em.count() != 4 {
-		t.Errorf("expected 4 events total (2 from first + 2 from second), got %d", em.count())
+	if em.count() != 6 {
+		t.Errorf("expected 6 events total (3 per refresh), got %d", em.count())
 	}
 }
 
@@ -495,7 +495,7 @@ func TestRefreshErrorRecordsFailure(t *testing.T) {
 	if st.resets[1] != 0 {
 		t.Errorf("failed refresh must not reset backoff, resets = %d", st.resets[1])
 	}
-	if em.count() != 2 || em.events[1].name != FeedErrorEvent {
+	if em.count() != 3 || em.events[1].name != FeedErrorEvent || em.events[2].name != FeedRefreshFinishedEvent {
 		t.Fatalf("expected two %q event, got %+v", FeedErrorEvent, em.events)
 	}
 	if data, ok := em.events[1].data.(map[string]any); !ok || data["feedId"] != int64(1) {
@@ -735,7 +735,7 @@ func TestPersistenceFailureIsReported(t *testing.T) {
 	if st.errorUpdates[1] != 1 {
 		t.Fatalf("persistence failure attempts = %d, want 1", st.errorUpdates[1])
 	}
-	if em.count() != 2 || em.events[1].name != FeedErrorEvent {
+	if em.count() != 3 || em.events[1].name != FeedErrorEvent || em.events[2].name != FeedRefreshFinishedEvent {
 		t.Fatalf("expected 2 events (refreshing + failure), got %+v", em.events)
 	}
 }

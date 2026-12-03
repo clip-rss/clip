@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,16 +11,19 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/internal/i18n"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/logging"
 	"github.com/clip-rss/clip/internal/scheduler"
 	"github.com/clip-rss/clip/internal/store"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // SettingsService 应用设置相关的绑定方法。
 type SettingsService struct {
-	store *store.Store
-	sched *scheduler.Scheduler
+	operations lifetime.Group
+	ctx        context.Context
+	store      *store.Store
+	platform   SettingsPlatform
+	sched      *scheduler.Scheduler
 
 	// proxyAppliers 是代理设置的下游接收者：抓取用的 fetcher.Client，以及软件更新
 	// 用的 updatesrc.Proxy。两者都要收到变更，否则会出现「抓 feed 走代理、下更新包
@@ -57,7 +61,17 @@ type SettingsObserver interface {
 //
 // appliers 是代理设置的接收者（抓取客户端、更新下载源），可传 nil 值，逐个跳过。
 func NewSettingsService(st *store.Store, sch *scheduler.Scheduler, appliers ...ProxyApplier) *SettingsService {
-	return &SettingsService{store: st, sched: sch, proxyAppliers: appliers}
+	return NewSettingsServiceWithPlatform(st, sch, defaultSettingsPlatform(), appliers...)
+}
+
+type SettingsPlatform interface {
+	BackupDestination(language string) (string, error)
+	RestoreSource(language string) (string, error)
+	Emit(name string, data any)
+}
+
+func NewSettingsServiceWithPlatform(st *store.Store, sch *scheduler.Scheduler, platform SettingsPlatform, appliers ...ProxyApplier) *SettingsService {
+	return &SettingsService{store: st, sched: sch, platform: platform, proxyAppliers: appliers}
 }
 
 // ObserveSettings 把 o 注册为 svc 的设置变更观察者。
@@ -134,6 +148,16 @@ func changedSettingsFields(old, cur store.Settings) []string {
 
 // TestProxy 测试代理连通性：用指定代理请求一个测试 URL，成功返回 nil。
 func (s *SettingsService) TestProxy(host string, port int) error {
+	return TestProxyContext(s.ctx, s, host, port)
+}
+
+// TestProxyContext lets a native settings window cancel its connectivity test.
+func TestProxyContext(parent context.Context, s *SettingsService, host string, port int) error {
+	ctx, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if host == "" || port <= 0 {
 		return errors.New(i18n.T(backendLanguage(s.store), "proxy.invalid"))
 	}
@@ -143,10 +167,11 @@ func (s *SettingsService) TestProxy(host string, port int) error {
 		return i18n.Error(backendLanguage(s.store), "proxy.invalidAddress", err)
 	}
 	transport := &http.Transport{Proxy: http.ProxyURL(u)}
+	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 10 * time.Second}
 
 	// 使用一个可靠的测试地址检测连通性
-	req, _ := http.NewRequest(http.MethodGet, "https://www.google.com", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://www.google.com", nil)
 	resp, err := client.Do(req)
 	if err != nil {
 		return i18n.Error(backendLanguage(s.store), "proxy.connectionFailed", err)
@@ -176,20 +201,23 @@ func (s *SettingsService) GetCacheStats() (store.CacheStats, error) {
 // BackupDatabase 弹出保存对话框，让用户选择位置后备份数据库。
 // 用户取消时返回 (false, nil)；成功返回 (true, nil)。
 func (s *SettingsService) BackupDatabase() (bool, error) {
-	app := application.Get()
-	if app == nil {
+	ctx, done, err := s.operations.Begin(s.ctx)
+	if err != nil {
+		return false, err
+	}
+	defer done()
+	if s.platform == nil {
 		return false, errors.New(i18n.T(backendLanguage(s.store), "app.unavailable"))
 	}
-	dest, err := app.Dialog.SaveFile().
-		SetMessage(i18n.T(backendLanguage(s.store), "database.backup")).
-		SetFilename("clip-backup.db").
-		AddFilter(i18n.T(backendLanguage(s.store), "database.fileFilter"), "*.db").
-		PromptForSingleSelection()
+	dest, err := s.platform.BackupDestination(backendLanguage(s.store))
 	if err != nil {
 		return false, err
 	}
 	if dest == "" {
 		return false, nil // 用户取消
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
 	}
 	if err := s.store.BackupTo(dest); err != nil {
 		return false, err
@@ -207,33 +235,44 @@ const DatabaseRestoreProgressEvent = "database:restore:progress"
 // 暂存期间按 store.RestorePhase* 阶段推送进度事件：校验段是一次不可切分的
 // quick_check（大库上占绝大部分耗时且无法细分），复制段有确定的字节百分比。
 func (s *SettingsService) RestoreDatabase() (bool, error) {
-	app := application.Get()
-	if app == nil {
+	ctx, done, err := s.operations.Begin(s.ctx)
+	if err != nil {
+		return false, err
+	}
+	defer done()
+	if s.platform == nil {
 		return false, errors.New(i18n.T(backendLanguage(s.store), "app.unavailable"))
 	}
-	src, err := app.Dialog.OpenFile().
-		SetTitle(i18n.T(backendLanguage(s.store), "database.restore")).
-		AddFilter(i18n.T(backendLanguage(s.store), "database.fileFilter"), "*.db").
-		CanChooseFiles(true).
-		PromptForSingleSelection()
+	src, err := s.platform.RestoreSource(backendLanguage(s.store))
 	if err != nil {
 		return false, err
 	}
 	if src == "" {
 		return false, nil // 用户取消
 	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if err := s.store.StageRestore(src, func(phase string, copied, total int64) {
-		emitRestoreProgress(app, phase, copied, total)
+		if ctx.Err() == nil {
+			emitRestoreProgress(s.platform, phase, copied, total)
+		}
 	}); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
+func StopSettingsRequests(s *SettingsService) {
+	if s != nil {
+		s.operations.Stop()
+	}
+}
+
 // emitRestoreProgress 推一条恢复进度事件。percent 由后端算好，
 // 前端无需知道 total 为 0（拿不到源文件大小时）该如何兜底。
-func emitRestoreProgress(app *application.App, phase string, copied, total int64) {
-	if app == nil {
+func emitRestoreProgress(platform SettingsPlatform, phase string, copied, total int64) {
+	if platform == nil {
 		return
 	}
 	percent := 0
@@ -243,7 +282,7 @@ func emitRestoreProgress(app *application.App, phase string, copied, total int64
 	if percent > 100 {
 		percent = 100
 	}
-	app.Event.Emit(DatabaseRestoreProgressEvent, map[string]any{
+	platform.Emit(DatabaseRestoreProgressEvent, map[string]any{
 		"phase":   phase,
 		"copied":  copied,
 		"total":   total,

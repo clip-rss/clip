@@ -835,6 +835,14 @@ export class Settings {
              */
             this["reduceMotion"] = false;
         }
+        if (!("liquidGlass" in $$source)) {
+            /**
+             * 使用液态玻璃效果（无障碍）
+             * @member
+             * @type {boolean}
+             */
+            this["liquidGlass"] = false;
+        }
         if (!("showFocusIndicator" in $$source)) {
             /**
              * 显示焦点指示器（无障碍）
@@ -920,7 +928,6 @@ export class Settings {
         if (!("focusFontFamily" in $$source)) {
             /**
              * 专注模式的排版偏好，与上面那套相互独立：改专注模式不影响三栏阅读，反之亦然。
-             * 没有宽度项。
              * sans / serif / mono
              * @member
              * @type {string}
@@ -942,6 +949,14 @@ export class Settings {
              * @type {number}
              */
             this["focusLineHeight"] = 0;
+        }
+        if (!("focusWidth" in $$source)) {
+            /**
+             * 640 / 800 / full，默认 800
+             * @member
+             * @type {string}
+             */
+            this["focusWidth"] = "";
         }
         if (!("focusBackground" in $$source)) {
             /**

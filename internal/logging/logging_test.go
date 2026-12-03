@@ -326,6 +326,38 @@ func tempLogsDir(t *testing.T) string {
 // TestInitEndToEnd 用临时配置目录跑真实 Init 流程：连续多次「启动 + 关闭」后目录始终
 // 不超过 maxLogFiles 个会话文件，且每份文件都写入符合行格式的会话头。这里刻意不做
 // 文件名的顺序断言——同秒内的快速重启会复用带序号的命名，保留逻辑看的是 mtime。
+func TestInitAtIsolatedDirectory(t *testing.T) {
+	defaultDir := tempLogsDir(t)
+	dir := filepath.Join(t.TempDir(), "isolated", "logs")
+	for i := 0; i < 5; i++ {
+		if err := InitAt(dir); err != nil {
+			t.Fatal(err)
+		}
+		if err := InitAt(dir); err == nil {
+			t.Fatal("duplicate initialization accepted")
+		}
+		log.Print("isolated runtime session")
+		if err := Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != maxLogFiles {
+		t.Fatalf("isolated log retention: entries=%d err=%v", len(entries), err)
+	}
+	for _, entry := range entries {
+		body, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil || !strings.Contains(string(body), "isolated runtime session") {
+			t.Fatalf("missing session output: %s, %v", body, err)
+		}
+	}
+	if entries, err := os.ReadDir(defaultDir); err == nil && len(entries) != 0 {
+		t.Fatal("isolated session wrote to default logs")
+	} else if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+}
+
 func TestInitEndToEnd(t *testing.T) {
 	dir := tempLogsDir(t)
 

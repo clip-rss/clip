@@ -312,11 +312,35 @@ func (c *Client) FetchMedia(ctx context.Context, rawURL, referer string, hdr htt
 		}
 	}
 
-	resp, err := c.http.Do(req)
+	// Bound connection/response headers, while a video body can stream beyond
+	// the feed client's whole-request deadline. Transport, cookies and proxy
+	// remain shared; the reader's context owns cancellation after headers.
+	streamCtx, cancel := context.WithCancel(ctx)
+	timeout := c.http.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	timer := time.AfterFunc(timeout, cancel)
+	streamClient := *c.http
+	streamClient.Timeout = 0
+	resp, err := streamClient.Do(req.WithContext(streamCtx))
+	timer.Stop()
 	if err != nil {
+		cancel()
 		return nil, fmt.Errorf("fetcher: media request: %w", err)
 	}
+	resp.Body = &mediaResponseBody{ReadCloser: resp.Body, cancel: cancel}
 	return resp, nil
+}
+
+type mediaResponseBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (b *mediaResponseBody) Close() error {
+	b.cancel()
+	return b.ReadCloser.Close()
 }
 
 // setCommonHeaders 设置浏览器标配的请求头，用于掩盖爬虫特征。

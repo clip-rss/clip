@@ -8,6 +8,7 @@ import (
 
 	"github.com/clip-rss/clip/internal/fetcher"
 	"github.com/clip-rss/clip/internal/i18n"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/logging"
 	"github.com/clip-rss/clip/internal/reader"
 	"github.com/clip-rss/clip/internal/store"
@@ -59,7 +60,9 @@ func cleanLightItems(items []store.ItemLight) {
 
 // ItemService 文章查询与操作相关的绑定方法。
 type ItemService struct {
-	store *store.Store
+	operations lifetime.Group
+	ctx        context.Context
+	store      *store.Store
 	// fetcher 用于按需抓取文章原文页面。可为 nil：
 	// 传 nil 的实例只做本地查询，FetchFullContent 会返回明确的「不可用」错误，
 	// 而不是崩在 nil 解引用上。
@@ -179,6 +182,27 @@ func (s *ItemService) GetItem(id int64) (*store.Item, error) {
 // 提取失败一律不写库、不碰 feeds.error_count —— 那是订阅源的字段，混用会让
 // 「已失效」分组误判。错误按可行动程度分级返回给前端做提示。
 func (s *ItemService) FetchFullContent(id int64) (string, error) {
+	return FetchFullContentContext(s.ctx, s, id)
+}
+
+// FetchFullContentContext allows a native view to cancel its own extraction.
+// It is a package function so the legacy bound method contract stays unchanged.
+func FetchFullContentContext(parent context.Context, s *ItemService, id int64) (string, error) {
+	request, done, err := s.operations.Begin(parent)
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	return s.fetchFullContent(request, id)
+}
+
+func StopItemRequests(s *ItemService) {
+	if s != nil {
+		s.operations.Stop()
+	}
+}
+
+func (s *ItemService) fetchFullContent(parent context.Context, id int64) (string, error) {
 	lang := backendLanguage(s.store)
 
 	item, err := s.store.GetItem(id)
@@ -198,7 +222,7 @@ func (s *ItemService) FetchFullContent(id int64) (string, error) {
 
 	// 单次提取的独立超时：HTTP 客户端自带的超时管的是单个连接，这里兜住整条
 	// 「抓取 + 提取」链路，避免前端按钮一直转圈。
-	ctx, cancel := context.WithTimeout(context.Background(), fullContentTimeout)
+	ctx, cancel := context.WithTimeout(parent, fullContentTimeout)
 	defer cancel()
 
 	page, err := s.fetcher.FetchArticle(ctx, item.URL)
@@ -224,6 +248,9 @@ func (s *ItemService) FetchFullContent(id int64) (string, error) {
 		return "", i18n.Error(lang, "fulltext.extractFailed", fmt.Errorf("%w: sanitized to empty", reader.ErrNoContent))
 	}
 
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if err := s.store.SaveFullContent(id, content); err != nil {
 		return "", backendError(s.store, err)
 	}

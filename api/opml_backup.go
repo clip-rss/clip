@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/internal/i18n"
+	"github.com/clip-rss/clip/internal/lifetime"
 	"github.com/clip-rss/clip/internal/opmlbackup"
 	"github.com/clip-rss/clip/internal/store"
 	"github.com/clip-rss/clip/internal/webdav"
@@ -23,9 +24,9 @@ type OPMLBackupService struct {
 	manager      *opmlbackup.Manager
 	opmlService  *OPMLService
 
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	opMu   sync.Mutex
+	operations lifetime.Group
+	ctx        context.Context
+	opMu       sync.Mutex
 }
 
 // NewOPMLBackupService 创建 OPML 云备份服务。
@@ -66,12 +67,19 @@ func (s *OPMLBackupService) GetOPMLBackupStatus() (opmlbackup.Status, error) {
 
 // ListOPMLBackups 列出远端所有 OPML 备份。
 func (s *OPMLBackupService) ListOPMLBackups() ([]opmlbackup.BackupInfo, error) {
+	return ListOPMLBackupsContext(s.ctx, s)
+}
+
+func ListOPMLBackupsContext(parent context.Context, s *OPMLBackupService) ([]opmlbackup.BackupInfo, error) {
+	ctx, done, err := s.operationContext(parent)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	remote, err := s.getRemote()
 	if err != nil {
 		return nil, backendError(s.webdavConfig.store, err)
 	}
-	ctx, done := s.operationContext()
-	defer done()
 	backups, err := s.manager.List(ctx, remote)
 	if err != nil {
 		return nil, backendError(s.webdavConfig.store, err)
@@ -81,12 +89,19 @@ func (s *OPMLBackupService) ListOPMLBackups() ([]opmlbackup.BackupInfo, error) {
 
 // BackupOPMLToCloud 执行一次 OPML 备份。
 func (s *OPMLBackupService) BackupOPMLToCloud() (opmlbackup.BackupInfo, error) {
+	return BackupOPMLToCloudContext(s.ctx, s)
+}
+
+func BackupOPMLToCloudContext(parent context.Context, s *OPMLBackupService) (opmlbackup.BackupInfo, error) {
+	ctx, done, err := s.operationContext(parent)
+	if err != nil {
+		return opmlbackup.BackupInfo{}, err
+	}
+	defer done()
 	remote, err := s.getRemote()
 	if err != nil {
 		return opmlbackup.BackupInfo{}, backendError(s.webdavConfig.store, err)
 	}
-	ctx, done := s.operationContext()
-	defer done()
 	info, err := s.manager.Backup(ctx, remote)
 	if err != nil {
 		return opmlbackup.BackupInfo{}, backendError(s.webdavConfig.store, err)
@@ -96,15 +111,22 @@ func (s *OPMLBackupService) BackupOPMLToCloud() (opmlbackup.BackupInfo, error) {
 
 // RestoreOPMLFromCloud 从云备份恢复订阅列表。
 func (s *OPMLBackupService) RestoreOPMLFromCloud(id string) (opmlbackup.ImportResult, error) {
+	return RestoreOPMLFromCloudContext(s.ctx, s, id)
+}
+
+func RestoreOPMLFromCloudContext(parent context.Context, s *OPMLBackupService, id string) (opmlbackup.ImportResult, error) {
 	if id == "" {
 		return opmlbackup.ImportResult{}, errors.New(i18n.T(backendLanguage(s.webdavConfig.store), "backup.restoreSelection"))
 	}
+	ctx, done, err := s.operationContext(parent)
+	if err != nil {
+		return opmlbackup.ImportResult{}, err
+	}
+	defer done()
 	remote, err := s.getRemote()
 	if err != nil {
 		return opmlbackup.ImportResult{}, backendError(s.webdavConfig.store, err)
 	}
-	ctx, done := s.operationContext()
-	defer done()
 	result, err := s.manager.Restore(ctx, remote, id)
 	if err != nil {
 		return opmlbackup.ImportResult{}, backendError(s.webdavConfig.store, err)
@@ -114,15 +136,22 @@ func (s *OPMLBackupService) RestoreOPMLFromCloud(id string) (opmlbackup.ImportRe
 
 // DeleteOPMLBackup 删除指定的远端 OPML 备份。
 func (s *OPMLBackupService) DeleteOPMLBackup(id string) error {
+	return DeleteOPMLBackupContext(s.ctx, s, id)
+}
+
+func DeleteOPMLBackupContext(parent context.Context, s *OPMLBackupService, id string) error {
 	if id == "" {
 		return errors.New(i18n.T(backendLanguage(s.webdavConfig.store), "backup.deleteSelection"))
 	}
+	ctx, done, err := s.operationContext(parent)
+	if err != nil {
+		return err
+	}
+	defer done()
 	remote, err := s.getRemote()
 	if err != nil {
 		return backendError(s.webdavConfig.store, err)
 	}
-	ctx, done := s.operationContext()
-	defer done()
 	if err := s.manager.Delete(ctx, remote, id); err != nil {
 		// 多设备同时管理备份时，目标可能已被其他设备删除。
 		if errors.Is(err, webdav.ErrNotFound) {
@@ -147,30 +176,27 @@ func (s *OPMLBackupService) OPMLBackupRemotePath() string {
 func StopOPMLBackup(s *OPMLBackupService) { s.stop() }
 
 func (s *OPMLBackupService) stop() {
-	s.mu.Lock()
-	cancel := s.cancel
-	s.mu.Unlock()
-	if cancel != nil {
-		cancel()
-	}
-	// 等待正在进行的操作完成
-	s.opMu.Lock()
-	s.opMu.Unlock()
+	s.operations.Stop()
 }
 
-func (s *OPMLBackupService) operationContext() (context.Context, func()) {
+func (s *OPMLBackupService) operationContext(parent context.Context) (context.Context, func(), error) {
+	request, finish, err := s.operations.Begin(parent)
+	if err != nil {
+		return nil, nil, err
+	}
 	s.opMu.Lock()
-	ctx, cancel := context.WithTimeout(context.Background(), opmlBackupTimeout)
-	s.mu.Lock()
-	s.cancel = cancel
-	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(request, opmlBackupTimeout)
+	if err := ctx.Err(); err != nil {
+		cancel()
+		s.opMu.Unlock()
+		finish()
+		return nil, nil, err
+	}
 	return ctx, func() {
 		cancel()
-		s.mu.Lock()
-		s.cancel = nil
-		s.mu.Unlock()
 		s.opMu.Unlock()
-	}
+		finish()
+	}, nil
 }
 
 func (s *OPMLBackupService) getRemote() (opmlbackup.Remote, error) {

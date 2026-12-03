@@ -75,6 +75,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 		ReaderLineHeight:      2.0,
 		ReaderWidth:           "full",
 		ReaderBackground:      "sepia",
+		FocusWidth:            "640",
 	}
 	if err := st.UpdateSettings(want); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
@@ -201,6 +202,24 @@ func TestSettingsPartialMergeKeepsDefaults(t *testing.T) {
 	if got.DefaultUpdateInterval != 30 || got.Language != "en" {
 		t.Errorf("missing fields should fall back to defaults, got %+v", got)
 	}
+	if !got.LiquidGlass {
+		t.Fatal("legacy settings should retain liquid glass by default")
+	}
+}
+
+func TestLiquidGlassSettingsRoundTrip(t *testing.T) {
+	st := setupTestDB(t)
+	settings := DefaultSettings()
+	for _, enabled := range []bool{false, true} {
+		settings.LiquidGlass = enabled
+		if err := st.UpdateSettings(settings); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := st.GetSettings()
+		if err != nil || saved != settings {
+			t.Fatalf("liquid glass enabled=%t did not persist: %+v/%v", enabled, saved, err)
+		}
+	}
 }
 
 // TestReaderPrefsDefaults 阅读排版默认值需与收归前的前端 ReaderStore 初值一致，
@@ -237,6 +256,9 @@ func TestFocusPrefsDefaults(t *testing.T) {
 	if d.FocusLineHeight != 1.8 {
 		t.Errorf("focusLineHeight = %v, want 1.8", d.FocusLineHeight)
 	}
+	if d.FocusWidth != "800" {
+		t.Errorf("focusWidth = %q, want 800", d.FocusWidth)
+	}
 	if d.FocusBackground != "default" {
 		t.Errorf("focusBackground = %q, want default", d.FocusBackground)
 	}
@@ -268,6 +290,18 @@ func TestReaderPrefsFallbackOnLegacyDB(t *testing.T) {
 		got.ReaderWidth != d.ReaderWidth ||
 		got.ReaderBackground != d.ReaderBackground {
 		t.Errorf("legacy db reader prefs fell back wrong: %+v", got)
+	}
+}
+
+func TestFocusWidthFallbackOnLegacyDB(t *testing.T) {
+	st := setupTestDB(t)
+	if _, err := st.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?)`,
+		settingsKey, `{"readerWidth":"full","focusFontSize":20}`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetSettings()
+	if err != nil || got.FocusWidth != "800" || got.ReaderWidth != "full" || got.FocusFontSize != 20 {
+		t.Fatalf("legacy focus settings did not keep their preferences: %+v err=%v", got, err)
 	}
 }
 

@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
+	transfer "github.com/clip-rss/clip/internal/download"
 	"github.com/wailsapp/wails/v3/pkg/updater"
 	"github.com/wailsapp/wails/v3/pkg/updater/providers/github"
 )
@@ -160,172 +160,10 @@ func Download(ctx context.Context, client *http.Client, urlStr string, totalHint
 
 // download 是 Download 与 ResumeProvider.Download 的共同实现。sleep 单独注入：
 // ResumeProvider 的测试用它免于真实睡眠。
-func download(
-	ctx context.Context,
-	client *http.Client,
-	token, urlStr string,
-	totalHint int64,
-	dst io.Writer,
-	onProgress func(written, total int64),
-	sleep func(context.Context, time.Duration) error,
-) error {
-	total := totalHint
-	var written int64
-	var lastErr error
-
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		if attempt > 0 {
-			if err := sleep(ctx, backoff(attempt)); err != nil {
-				return err
-			}
-		}
-
-		n, discovered, err := stream(ctx, client, token, urlStr, written, total, dst, onProgress)
-		written += n
-		if discovered > 0 {
-			total = discovered
-		}
-
-		if err == nil {
-			// 读到 EOF 不代表拿全了：中间设备可能在 Content-Length 之前就关掉连接。
-			// 放过去的话会在 verify 阶段变成一句莫名的「校验失败」，反而更难排查。
-			if total > 0 && written < total {
-				lastErr = fmt.Errorf("%w: 已写入 %d / %d 字节", errIncomplete, written, total)
-			} else {
-				return nil
-			}
-		} else {
-			lastErr = err
-		}
-
-		// 调用方取消（用户关窗、应用退出）优先于一切重试。
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
-		if !retryable(lastErr) {
-			return lastErr
-		}
-	}
-
-	return fmt.Errorf("updatesrc: download failed after %d attempts (%d bytes written): %w", maxAttempts, written, lastErr)
+func download(ctx context.Context, client *http.Client, token, url string, total int64, dst io.Writer, progress func(int64, int64), sleep func(context.Context, time.Duration) error) error {
+	return transfer.Transfer(ctx, client, token, url, total, dst, progress, sleep, stallTimeoutVar, stallCheckIntervalVar)
 }
 
-// stream 执行一次下载尝试，从 from 字节处开始。返回本次写入的字节数、探测到的资源总长
-// （未知时为 0）与错误。token 非空时随请求携带，跨主机重定向由 do 剥离。
-func stream(
-	ctx context.Context,
-	client *http.Client,
-	token, urlStr string,
-	from, knownTotal int64,
-	dst io.Writer,
-	onProgress func(written, total int64),
-) (int64, int64, error) {
-	// 停滞看门狗通过取消这个派生 ctx 掐断卡死的 Read。
-	reqCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, urlStr, nil)
-	if err != nil {
-		return 0, 0, err
-	}
-	req.Header.Set("Accept", "application/octet-stream")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	if from > 0 {
-		req.Header.Set("Range", "bytes="+strconv.FormatInt(from, 10)+"-")
-	}
-
-	resp, err := do(client, req)
-	if err != nil {
-		return 0, 0, classifyCancel(ctx, reqCtx, err)
-	}
-	defer resp.Body.Close()
-
-	// 416：请求的范围越界。若我们要的正是「已全部拿到」之后的位置，那就是已经下完了。
-	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && knownTotal > 0 && from >= knownTotal {
-		return 0, knownTotal, nil
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return 0, 0, &statusError{code: resp.StatusCode}
-	}
-
-	total := totalFrom(resp, from)
-
-	// 要了 Range 却收到 200：服务端（或中间缓存）不支持 Range，返回的是完整对象。
-	// 此时不能直接写 —— 前 from 个字节已经进过 dst 和 hasher，重复写会毁掉摘要。
-	// 丢弃这部分再接着写：浪费流量，但结果正确，好过整轮失败。
-	if from > 0 && resp.StatusCode == http.StatusOK {
-		if _, err := io.CopyN(io.Discard, resp.Body, from); err != nil {
-			return 0, total, classifyCancel(ctx, reqCtx, err)
-		}
-	}
-
-	// —— 停滞看门狗 ——
-	var lastByteAt atomic.Int64
-	lastByteAt.Store(time.Now().UnixNano())
-	stop := make(chan struct{})
-	defer close(stop)
-	go func() {
-		ticker := time.NewTicker(stallCheckIntervalVar)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stop:
-				return
-			case <-ticker.C:
-				if time.Since(time.Unix(0, lastByteAt.Load())) > stallTimeoutVar {
-					cancel() // 让阻塞中的 Read 立刻返回 context.Canceled
-					return
-				}
-			}
-		}
-	}()
-
-	written := int64(0)
-	buf := make([]byte, copyBufSize)
-	for {
-		n, rerr := resp.Body.Read(buf)
-		if n > 0 {
-			lastByteAt.Store(time.Now().UnixNano())
-			if _, werr := dst.Write(buf[:n]); werr != nil {
-				// 写盘失败（磁盘满等）与网络无关，不该重试。
-				return written, total, &writeError{err: werr}
-			}
-			written += int64(n)
-			if onProgress != nil {
-				onProgress(from+written, total)
-			}
-		}
-		if rerr == io.EOF {
-			return written, total, nil
-		}
-		if rerr != nil {
-			return written, total, classifyCancel(ctx, reqCtx, rerr)
-		}
-	}
-}
-
-// do 发请求并在跨主机重定向时剥掉 Authorization。
-//
-// GitHub 的 browser_download_url 会 302 到预签名的对象存储地址；把 PAT 一路带过去
-// 会被对端拒绝。内层 provider 有等价逻辑，但那是未导出方法，无法复用。
-func do(client *http.Client, req *http.Request) (*http.Response, error) {
-	c := *client // 浅拷贝：只为改 CheckRedirect，不动共享的 Transport
-	c.CheckRedirect = func(r *http.Request, via []*http.Request) error {
-		if len(via) > 0 && !strings.EqualFold(via[len(via)-1].URL.Host, r.URL.Host) {
-			r.Header.Del("Authorization")
-		}
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		return nil
-	}
-	return c.Do(req)
-}
-
-// assetURL 取出 Check 阶段存进 Metadata 的资产下载地址。
 func assetURL(rel *updater.Release) (string, error) {
 	if rel == nil || rel.Metadata == nil {
 		return "", errors.New("updatesrc: invalid release: missing metadata")

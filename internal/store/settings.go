@@ -23,6 +23,7 @@ const (
 // 直接比较整个结构体）。加入 slice / map / 函数字段会使其不可比较，编译期即失败。
 type Settings struct {
 	Theme                 string `json:"theme"`                 // system / light / dark / sepia
+	AccentColor           string `json:"accentColor"`           // 主题色：blue / red / orange / yellow / green / teal / purple / pink
 	Language              string `json:"language"`              // zh / zh-TW / en
 	DefaultUpdateInterval int    `json:"defaultUpdateInterval"` // 全局更新间隔（分钟；字段名为兼容旧设置保留）
 	DefaultMaxItems       int    `json:"defaultMaxItems"`       // 默认每源最大保留条目数
@@ -30,6 +31,7 @@ type Settings struct {
 	ShowUnreadBadge       bool   `json:"showUnreadBadge"`       // 是否展示未读角标：macOS 在 Dock 显示数字，Windows 在任务栏显示红点
 	AutoMarkReadDelay     int    `json:"autoMarkReadDelay"`     // 自动标记已读延迟（毫秒）：-1 关闭 / 0 立即 / >0 延迟
 	ReduceMotion          bool   `json:"reduceMotion"`          // 减弱动画效果（无障碍）
+	LiquidGlass           bool   `json:"liquidGlass"`           // 使用液态玻璃效果（无障碍）
 	ShowFocusIndicator    bool   `json:"showFocusIndicator"`    // 显示焦点指示器（无障碍）
 	WindowWidth           int    `json:"windowWidth"`           // 主窗口上次关闭时的宽度
 	WindowHeight          int    `json:"windowHeight"`          // 主窗口上次关闭时的高度
@@ -45,10 +47,10 @@ type Settings struct {
 	ReaderBackground string  `json:"readerBackground"` // default / light / sepia / dark
 
 	// 专注模式的排版偏好，与上面那套相互独立：改专注模式不影响三栏阅读，反之亦然。
-	// 没有宽度项。
 	FocusFontFamily string  `json:"focusFontFamily"` // sans / serif / mono
 	FocusFontSize   int     `json:"focusFontSize"`   // px，10–32，默认 16
 	FocusLineHeight float64 `json:"focusLineHeight"` // 1.5 / 1.8 / 2.0
+	FocusWidth      string  `json:"focusWidth"`      // 640 / 800 / full，默认 800
 	FocusBackground string  `json:"focusBackground"` // default / light / sepia / dark
 }
 
@@ -56,12 +58,14 @@ type Settings struct {
 func DefaultSettings() Settings {
 	return Settings{
 		Theme:                 "system",
+		AccentColor:           "blue",
 		Language:              detectDefaultLanguage(),
 		DefaultUpdateInterval: 30,
 		DefaultMaxItems:       100,
 		NotificationMode:      NotifyEach,
 		ShowUnreadBadge:       true,
 		AutoMarkReadDelay:     0,
+		LiquidGlass:           true,
 		ShowFocusIndicator:    false,
 		WindowWidth:           1200,
 		WindowHeight:          800,
@@ -73,6 +77,7 @@ func DefaultSettings() Settings {
 		FocusFontFamily:       "sans",
 		FocusFontSize:         16,
 		FocusLineHeight:       1.8,
+		FocusWidth:            "800",
 		FocusBackground:       "default",
 	}
 }

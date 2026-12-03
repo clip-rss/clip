@@ -23,6 +23,9 @@ func NewWebDAVVault(st *store.Store, cipher *secret.Cipher) *WebDAVVault {
 // View 返回不含密码的配置视图。
 func (v *WebDAVVault) View() (WebDAVView, error) {
 	cfg, err := v.store.GetWebDAVConfig()
+	if errors.Is(err, store.ErrNotFound) {
+		return WebDAVView{}, nil
+	}
 	if err != nil {
 		return WebDAVView{}, err
 	}

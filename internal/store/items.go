@@ -2,9 +2,12 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 )
+
+var ErrItemNotFound = errors.New("item not found")
 
 // CreateItem 创建新文章条目
 func (s *Store) CreateItem(item *Item) error {
@@ -93,7 +96,7 @@ func (s *Store) GetItem(id int64) (*Item, error) {
 		&item.CreatedAt,
 	)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("item not found")
+		return nil, ErrItemNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get item: %w", err)

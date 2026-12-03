@@ -348,6 +348,7 @@ describe('ArticleStore', () => {
           proxyHost: '',
           proxyPort: 0,
           reduceMotion: false,
+          liquidGlass: true,
           showFocusIndicator: true,
           readerFontFamily: 'sans',
           readerFontSize: 16,
@@ -357,6 +358,7 @@ describe('ArticleStore', () => {
           focusFontFamily: 'sans',
           focusFontSize: 16,
           focusLineHeight: 1.8,
+          focusWidth: '800',
           focusBackground: 'default',
         },
       })

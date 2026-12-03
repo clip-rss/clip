@@ -55,6 +55,13 @@ func New() (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get db path: %w", err)
 	}
+	return OpenAt(dbPath)
+}
+
+// OpenAt is the application startup path for an explicitly selected profile.
+// Callers must hold database ownership before applying a staged restore.
+// NewWithPath remains the low-level opener for inspecting backups and tests.
+func OpenAt(dbPath string) (*Store, error) {
 	if err := applyPendingRestore(dbPath); err != nil {
 		return nil, fmt.Errorf("failed to apply pending restore: %w", err)
 	}
@@ -159,6 +166,9 @@ func applyPendingRestore(dbPath string) error {
 		return err
 	}
 
+	if err := validateClipDB(pending); err != nil {
+		return fmt.Errorf("invalid pending restore: %w", err)
+	}
 	if err := copyFile(pending, dbPath); err != nil {
 		return err
 	}
