@@ -47,7 +47,7 @@ try {
   & go @readerFixtureArguments
   if ($LASTEXITCODE -ne 0) { throw 'Reader fixture generation failed' }
 } finally { Pop-Location }
-$readerCatalog = Get-Content -Raw -Encoding UTF8 (Join-Path $readerRepository 'frontend/src/I18n/locales/zh.json') | ConvertFrom-Json
+$readerCatalog = Get-Content -Raw -Encoding UTF8 (Join-Path $readerRepository 'internal/i18n/catalog/locales/zh.json') | ConvertFrom-Json
 $readerProcess = Start-Process -FilePath $readerBinary -ArgumentList @('-data-dir', ('"' + $readerData + '"')) -WindowStyle Hidden -PassThru
 $readerMain = [IntPtr]::Zero
 $readerResults = [Collections.Generic.List[object]]::new()
@@ -158,7 +158,7 @@ try {
       Save-ReaderFrame "fonts-child-$readerTheme" $readerCatalog.settings.fonts.title $fonts
       if ($readerTheme -eq 'dark') {
         Invoke-ReaderNode $settings 'English'
-        $readerEnglish = Get-Content -Raw -Encoding UTF8 (Join-Path $readerRepository 'frontend/src/I18n/locales/en.json') | ConvertFrom-Json
+        $readerEnglish = Get-Content -Raw -Encoding UTF8 (Join-Path $readerRepository 'internal/i18n/catalog/locales/en.json') | ConvertFrom-Json
         if ((Wait-ReaderWindow $readerEnglish.toolbar.settings) -ne $settings -or
             (Wait-ReaderWindow $readerEnglish.settings.fonts.title) -ne $fonts) { throw 'Language change replaced child instances' }
         Save-ReaderFrame 'settings-child-english-dark' $readerEnglish.toolbar.settings $settings

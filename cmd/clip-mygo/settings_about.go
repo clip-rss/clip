@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/clip-rss/clip/api"
-	i18n "github.com/clip-rss/clip/frontend/src/I18n"
+	i18n "github.com/clip-rss/clip/internal/i18n/catalog"
 	"github.com/clip-rss/clip/internal/reading"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"

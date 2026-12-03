@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	i18n "github.com/clip-rss/clip/frontend/src/I18n"
+	i18n "github.com/clip-rss/clip/internal/i18n/catalog"
 )
 
 func TestNativeMessageReferencesExist(t *testing.T) {

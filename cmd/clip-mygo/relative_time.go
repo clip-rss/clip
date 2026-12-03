@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	i18n "github.com/clip-rss/clip/frontend/src/I18n"
+	i18n "github.com/clip-rss/clip/internal/i18n/catalog"
 )
 
 // Match the retained frontend's Time.ts boundaries and shared translations.

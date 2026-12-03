@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/api"
-	i18n "github.com/clip-rss/clip/frontend/src/I18n"
+	i18n "github.com/clip-rss/clip/internal/i18n/catalog"
 	"github.com/clip-rss/clip/internal/readermedia"
 	clipruntime "github.com/clip-rss/clip/internal/runtime"
 	"github.com/clip-rss/clip/internal/store"

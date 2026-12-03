@@ -159,7 +159,7 @@ try {
   if (-not $origin) { throw 'Desktop fixture did not start' }
   foreach ($language in @('zh','zh-TW','en')) {
     if (($LayoutOnly -or $DataOnly -or $OPMLOnly) -and $language -ne 'zh') { continue }
-    $catalog = Get-Content -Raw -Encoding UTF8 (Join-Path $settingsRepo ('frontend/src/I18n/locales/'+$language+'.json')) | ConvertFrom-Json
+    $catalog = Get-Content -Raw -Encoding UTF8 (Join-Path $settingsRepo ('internal/i18n/catalog/locales/'+$language+'.json')) | ConvertFrom-Json
     foreach ($theme in @('light','dark')) {
       if (($ResizeOnly -or $FixedSettingsOnly -or $LayoutOnly -or $DataOnly -or $OPMLOnly) -and $theme -ne 'light') { continue }
       $data = Join-Path $settingsPlan ('phase06-capture-'+[guid]::NewGuid().ToString('N'))

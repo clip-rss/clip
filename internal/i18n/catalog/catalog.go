@@ -1,7 +1,6 @@
-// Package i18n shares the existing message catalogs with the native Go UI.
-// Keep translations in locales/*.json so both application entries read the
-// same source, including while the Wails comparison entry remains available.
-package i18n
+// Package catalog shares the application message catalogs with the Go UI and
+// backend. Keep translations in locales/*.json; they are the sole source.
+package catalog
 
 import (
 	"embed"

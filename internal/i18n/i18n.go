@@ -4,7 +4,7 @@ package i18n
 import (
 	"errors"
 	"fmt"
-	catalog "github.com/clip-rss/clip/frontend/src/I18n"
+	catalog "github.com/clip-rss/clip/internal/i18n/catalog"
 	"strings"
 )
 

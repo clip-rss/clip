@@ -43,7 +43,7 @@ try {
 } finally { Pop-Location }
 $clipReviewCatalogs = @{}
 foreach ($language in @('zh', 'zh-TW', 'en')) {
-  $clipReviewCatalogs[$language] = Get-Content -Raw -Encoding UTF8 (Join-Path $clipReviewRepository "frontend/src/I18n/locales/$language.json") | ConvertFrom-Json
+  $clipReviewCatalogs[$language] = Get-Content -Raw -Encoding UTF8 (Join-Path $clipReviewRepository "internal/i18n/catalog/locales/$language.json") | ConvertFrom-Json
 }
 $clipReviewResults = [Collections.Generic.List[object]]::new()
 $clipReviewLanguage = 'zh'

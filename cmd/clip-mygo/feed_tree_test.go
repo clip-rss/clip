@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"testing"
 
-	i18n "github.com/clip-rss/clip/frontend/src/I18n"
+	i18n "github.com/clip-rss/clip/internal/i18n/catalog"
 	"github.com/clip-rss/clip/internal/store"
 	"github.com/egoist/mygo/ui"
 )
