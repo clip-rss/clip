@@ -90,9 +90,9 @@ func TestReaderToolbarFixedBackdropAndControls(t *testing.T) {
 					capture("settings")
 					tt.Key(0, ui.KeyEscape)
 					tt.SetSize(width, 560)
-					for _, mode := range []string{"solid", "reduced-transparency"} {
+					for _, mode := range []string{"solid", "reduced-transparency", "high-contrast"} {
 						v.settings.LiquidGlass = mode != "solid"
-						tt.SetPreferences(ui.Preferences{ReduceTransparency: mode == "reduced-transparency", TextScale: 1})
+						tt.SetPreferences(ui.Preferences{ReduceTransparency: mode == "reduced-transparency", HighContrast: mode == "high-contrast", TextScale: 1})
 						tt.Frame()
 						fixed, _ = tt.AccessByRole(ui.RoleToolbar, v.text("native.readerActions"))
 						if fixed.Bounds != bar.Bounds {
@@ -111,6 +111,28 @@ func TestReaderToolbarFixedBackdropAndControls(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+func TestReaderToolbarRefractsBackdropAtBottomEdge(t *testing.T) {
+	view := &runtimeView{settings: store.DefaultSettings()}
+	theme := shellTheme("dark", false)
+	const width = 720
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(&theme)
+		ui.Box(c).Fill().Background(theme.Background).Children(func() {
+			ui.Box(c).Absolute().Top(14).Left(0).Right(0).Height(14).Background(ui.RGB(20, 85, 235))
+			view.readerToolbar(c).Absolute().Top(0).Left(0).Right(0)
+		})
+	}, width, 96)
+	frame := tt.Image()
+	blue := 0
+	for row := int(readerToolbarHeight) - 5; row < int(readerToolbarHeight); row++ {
+		pixel := frame.RGBAAt(width-40, row)
+		blue = max(blue, int(pixel.B)-int(pixel.R))
+	}
+	if blue < 75 {
+		t.Fatalf("toolbar's bottom edge did not refract the blue stripe: blue-red=%d", blue)
 	}
 }
 

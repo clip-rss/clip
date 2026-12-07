@@ -59,7 +59,7 @@ func (v *runtimeView) articleListToolbar(c *ui.Context, glassBar bool) {
 		material.Interactive = false
 		toolbar.Background(ui.Transparent).ZIndex(1).BorderWidth(0, 0, 1).BorderColor(c.Theme().Border)
 		toolbar.Children(func() {
-			toolbarGlass(c, v.glassMaterial(material))
+			toolbarGlass(c, v.glassMaterial(material), glassVerticalOverscan)
 		})
 	}
 	toolbar.Children(func() {
@@ -113,7 +113,7 @@ func (v *runtimeView) articleListToolbar(c *ui.Context, glassBar bool) {
 }
 
 func (v *runtimeView) articleList(c *ui.Context) {
-	glassBar := !v.listLoading && v.listError == "" && len(v.items) > 0 && v.progressiveToolbarBlurEnabled(c)
+	glassBar := !v.listLoading && v.listError == "" && len(v.items) > 0 && v.translucentToolbarEnabled(c)
 	ui.Column(c.Key("article-list")).Fill().MinHeight(0).Background(c.Theme().Surface).Label(v.text("native.articleList")).Description(v.articleScope()).Children(func() {
 		v.articleListToolbar(c, glassBar)
 		if v.listLoading {

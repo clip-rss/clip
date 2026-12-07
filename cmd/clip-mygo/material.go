@@ -14,24 +14,18 @@ import (
 // border is drawn.
 const glassSeamOverlap float32 = 10
 
-// glassVerticalOverscan is how far the glass extends above and below the
-// toolbar before the wrapper clips it. It has to clear the shader's bezel
-// (~36 DIP) so the toolbar's own top and bottom edges never reach the
-// visible band: otherwise their rim curls into the seam as short hairlines.
+// glassVerticalOverscan moves a glass rim outside the toolbar's visible band.
 const glassVerticalOverscan float32 = 20
 
-// toolbarGlass paints the glass behind a toolbar, overhanging its rectangle
-// on the sides and clipped back to it above and below. The pane clip hides
-// the side overhang; this wrapper hides the vertical edge treatment, so no
-// rim runs along the toolbar's ends where they meet a neighbouring pane.
-func toolbarGlass(c *ui.Context, material ui.Material) {
+// toolbarGlass hides the seams with adjacent panes while allowing a visible bottom rim.
+func toolbarGlass(c *ui.Context, material ui.Material, bottomOverscan float32) {
 	ui.Box(c).Absolute().Left(-glassSeamOverlap).Right(-glassSeamOverlap).Top(0).Bottom(0).ZIndex(-1).PassThrough().Clip().Children(func() {
 		ui.Box(c).Absolute().Left(0).Right(0).
-			Top(-glassVerticalOverscan).Bottom(-glassVerticalOverscan).PassThrough().Material(material)
+			Top(-glassVerticalOverscan).Bottom(-bottomOverscan).PassThrough().Material(material)
 	})
 }
 
-func (v *runtimeView) progressiveToolbarBlurEnabled(c *ui.Context) bool {
+func (v *runtimeView) translucentToolbarEnabled(c *ui.Context) bool {
 	preferences := c.Preferences()
 	return v.settings.LiquidGlass && !preferences.ReduceTransparency && !preferences.HighContrast
 }

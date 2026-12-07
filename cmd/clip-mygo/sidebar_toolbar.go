@@ -15,7 +15,7 @@ const (
 )
 
 func (v *runtimeView) subscriptionSidebar(c *ui.Context) {
-	blur := v.progressiveToolbarBlurEnabled(c)
+	blur := v.translucentToolbarEnabled(c)
 	ui.Column(c.Key("subscription-sidebar")).Fill().MinHeight(0).Children(func() {
 		ui.Column(c.Key("sidebar-scroll-region")).FillWidth().Grow(1).MinHeight(0).Children(func() {
 			top := ui.Column(c.Key("sidebar-top")).FillWidth().Shrink(0)
