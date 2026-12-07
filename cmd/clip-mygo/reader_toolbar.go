@@ -30,8 +30,14 @@ func (v *runtimeView) readerToolbar(c *ui.Context) ui.Element {
 	left += insetLeft
 	right += insetRight
 	bar := ui.Row(c.Key("reader-toolbar")).FillWidth().Height(readerToolbarHeight).Shrink(0).Padding(0, right, 0, left).
-		AlignItems(ui.Center).Gap(2).Background(ui.Transparent).Material(v.glassMaterial(material)).
+		AlignItems(ui.Center).Gap(2).Background(ui.Transparent).
 		BorderWidth(0, 0, 1).BorderColor(c.Theme().Border).Role(ui.RoleToolbar).Label(v.text("native.readerActions")).DragWindow()
+	// As in the article list, the glass overhangs and is clipped back to the
+	// toolbar so its edge treatment does not draw along the seam with the
+	// next column or curl into hairlines at the toolbar's ends.
+	bar.Children(func() {
+		toolbarGlass(c, v.glassMaterial(material))
+	})
 	// A sticky toolbar's own bounds are not settled when it builds, so take
 	// the column width from the reader scroller of the previous frame; the
 	// split widths give the first frame's estimate.

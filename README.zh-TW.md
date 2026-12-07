@@ -6,7 +6,7 @@
 
 **簡單好用的跨平台 RSS 閱讀器** —— 支援 macOS / Windows，專注於快速瀏覽與閱讀。
 
-<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.25.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/Wails-v3.0.0--alpha.98-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/React-18.2-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/TypeScript-6.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/Vite-8.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/Tailwind%20CSS-4.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/SQLite-1.52%20%28modernc%29-blue.svg">
+<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.27.3-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/mygo-v0.9.2-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/SQLite-1.52%20%28modernc%29-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/UI-Go%20native-00ADD8.svg">
 
 [简体中文](README.zh.md) | 繁體中文 | [English](README.md)
 
@@ -36,77 +36,74 @@
 
 ## 從原始碼建置
 
+介面為純 Go 原生實作，無需 Node、pnpm 或 WebView 工具鏈。
+
 ### 1. 準備開發環境
 
 | 相依套件 | 版本要求 | 安裝方式 |
 |:---------|:---------|:---------|
-| Go | ≥ 1.25 | https://go.dev/dl/ |
-| Node.js | ≥ 20 | https://nodejs.org/ |
-| pnpm | ≥ 9 | `npm install -g pnpm` |
-| Wails v3 CLI | latest | `go install github.com/wailsapp/wails/v3/cmd/wails3@latest` |
+| Go | 1.27.3 | https://go.dev/dl/（`go.mod` 同步宣告） |
+| mygo CLI | v0.9.2 | 由 `go.mod` 的 `tool` 指令固定 |
 
 平台額外要求：
 
 - **macOS**：安裝 Xcode Command Line Tools —— `xcode-select --install`
-- **Windows**：確認已安裝 WebView2 Runtime（Windows 11 已預先安裝）
+- **Windows**：無需 WebView2 執行階段（`mygo_nowebview`），只需 Go 工具鏈
 
-### 2. 複製儲存庫並安裝相依套件
+### 2. 複製儲存庫並拉取相依套件
 
 ```bash
-# 複製儲存庫
 git clone https://github.com/clip-rss/clip.git
 cd clip
-
-# 安裝前端相依套件
-cd frontend
-pnpm install
-cd ..
-
-# 拉取 Go 相依套件
-go mod tidy
+go mod download
 ```
 
-### 3. 開發模式（熱重載）
+### 3. 開發模式
 
 ```bash
-wails3 task dev
+# Windows（PowerShell）
+$env:GOFLAGS='-tags=mygo_nowebview'
+$env:CLIP_MYGO_DEV_DATA_DIR='.plan/mygo-dev'
+go tool mygo dev
+
+# macOS / Linux（mygo_nowebview 標籤僅適用於 Windows）
+CLIP_MYGO_DEV_DATA_DIR=.plan/mygo-dev go tool mygo dev
 ```
 
-> 啟動 Vite 開發伺服器與 Go 後端，修改程式碼即時生效。
+> 開發建置必須使用隔離資料目錄，不會碰觸真實使用者資料目錄（Windows 上為 `%AppData%/clip`）。
 
 ### 4. 編譯與打包
 
 ```bash
-# 編譯目前平台的執行檔
-wails3 task build
+# 目前平台的開發建置
+GOFLAGS=-tags=mygo_nowebview go tool mygo build
 
-# 打包成可散布的安裝檔（macOS 產生 .app / Windows 產生安裝程式）
-wails3 task package
+# 生產建置（Windows）
+GOFLAGS=-tags=production,mygo_nowebview go tool mygo build -platform windows/amd64
+
+# 在其他系統上跨平台建置未簽章的 macOS .app 候選
+GOFLAGS=-tags=production go tool mygo build -platform darwin/arm64 -skip-dmg
 ```
 
-產物輸出到 `bin/` 目錄。
+產物輸出到 `bin/mygo/<os>-<arch>/`，例如 Windows 建置為
+`bin/mygo/windows-amd64/Clip.exe`。Windows 上可執行 `scripts/build-release.ps1`，
+一次產生生產執行檔、安裝程式、更新 zip、`SHA256SUMS` 與 `metadata.json` 到 `bin/dist/`。
+
+macOS 上可執行 `scripts/build-release-macos.sh`，產生簽章的 `.app`、`.dmg`、
+更新 zip、`SHA256SUMS` 與 `metadata-macos.json` 到 `bin/dist/`（須在 Mac 上執行）。
+傳入 `--notarize <keychain-profile>` 可對應用程式與磁碟映像進行公證並裝訂票據；
+公證還需要 Developer ID 身分（`--sign` 或 `macos.signingIdentity`）。
+請先執行 Windows 指令碼，再於 Mac 上執行 macOS 指令碼：後者會將自身項目合併進
+既有的 `SHA256SUMS`，而 Windows 指令碼會重寫該檔案。
 
 ### 5. 測試
 
 ```bash
-# Go 後端測試
 go test ./...
-
-# 前端型別檢查 + 單元測試
-cd frontend
-pnpm typecheck
-pnpm test
+go test -tags production ./...
+go vet ./...
+go tool mygo vet ./cmd/clip-mygo
 ```
-
-### 補充：同步前端繫結
-
-修改 `api/` 下暴露給前端的繫結方法或 Go 模型後，需重新產生前端 TS 繫結：
-
-```bash
-wails3 generate bindings
-```
-
-不要手動修改 `frontend/bindings/` 下的檔案。
 
 ## LICENSE
 

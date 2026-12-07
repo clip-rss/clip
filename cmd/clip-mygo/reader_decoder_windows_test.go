@@ -21,7 +21,7 @@ func TestReaderNativeVideoAudioSeekFailureAndRelease(t *testing.T) {
 	if os.Getenv("CLIP_NATIVE_DECODER") != "1" {
 		t.Skip("set CLIP_NATIVE_DECODER=1 for Media Foundation integration")
 	}
-	data, err := os.ReadFile("../../migration-mygo/prototype/samples/native-player-test.mp4")
+	data, err := os.ReadFile("testdata/native-player-test.mp4")
 	if err != nil {
 		t.Fatal(err)
 	}

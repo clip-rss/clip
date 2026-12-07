@@ -16,7 +16,7 @@ import (
 const (
 	// maxAttempts 是单次 Download 的总尝试次数（含首次）。
 	maxAttempts = 6
-	// copyBufSize 与 Wails 内置 provider 保持一致。
+	// copyBufSize 是分块读写的缓冲大小。
 	copyBufSize = 64 << 10
 )
 

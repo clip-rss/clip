@@ -12,8 +12,7 @@
 // 这一包还顺手修掉生产环境的两个黑洞：
 //  1. 把标准库 log 包的全局输出重定向到文件（经 lineTagger 补齐格式），既有
 //     log.Printf/Println 零改动也能落盘；
-//  2. 暴露一个写同一文件的 *slog.Logger，注入 Wails 的 Options.Logger 后，
-//     生产构建下原本被 io.Discard 丢弃的 app.Logger.* 也能留下痕迹。
+//  2. 暴露一个写同一文件的 *slog.Logger，供需要结构化日志的调用方使用。
 //
 // 开发构建（无 production 构建标签）同时把日志写到 stderr，保持终端可见的开发体验；
 // 生产构建只写文件（GUI 应用里 stderr 不可见）。见 console_dev.go / console_prod.go。
@@ -145,7 +144,7 @@ func Dir() (string, error) {
 	return dir, nil
 }
 
-// Logger 返回写日志文件的 slog.Logger，用于注入 Wails Options.Logger。
+// Logger 返回写日志文件的 slog.Logger，供需要结构化日志的调用方使用。
 func Logger() *slog.Logger { return logger }
 
 // Close 冲刷残留半行并关闭当前会话日志文件，供退出时优雅收尾。关闭后的写入被安全

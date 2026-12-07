@@ -71,8 +71,8 @@ type ItemService struct {
 
 // NewItemService 创建 ItemService。ft 可为 nil（不启用「获取全文」）。
 //
-// fetcher 走构造参数而不是导出 SetFetcher：wails3 会把 Service 上的**所有**导出方法
-// 绑定成前端 API，一个接收 *fetcher.Fetcher 的 setter 是不该存在的公开接口。
+// fetcher 走构造参数而不是导出 SetFetcher：一个接收 *fetcher.Fetcher 的 setter
+// 是不该出现在服务公开接口里的装配细节。
 func NewItemService(st *store.Store, ft *fetcher.Fetcher) *ItemService {
 	return &ItemService{store: st, fetcher: ft}
 }

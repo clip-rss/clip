@@ -6,7 +6,7 @@
 
 **A simple, cross-platform RSS reader** — for macOS / Windows, built for fast browsing and distraction-free reading.
 
-<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.25.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/Wails-v3.0.0--alpha.98-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/React-18.2-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/TypeScript-6.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/Vite-8.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/Tailwind%20CSS-4.0-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/SQLite-1.52%20%28modernc%29-blue.svg">
+<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.27.3-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/mygo-v0.9.2-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/SQLite-1.52%20%28modernc%29-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/UI-Go%20native-00ADD8.svg">
 
 [简体中文](README.zh.md) | [繁體中文](README.zh-TW.md) | English
 
@@ -36,77 +36,77 @@
 
 ## Building from Source
 
+The UI is fully native Go; no Node, pnpm or webview toolchain is required.
+
 ### 1. Prepare the Development Environment
 
 | Dependency | Version | Install |
 |:-----------|:--------|:--------|
-| Go | ≥ 1.25 | https://go.dev/dl/ |
-| Node.js | ≥ 20 | https://nodejs.org/ |
-| pnpm | ≥ 9 | `npm install -g pnpm` |
-| Wails v3 CLI | latest | `go install github.com/wailsapp/wails/v3/cmd/wails3@latest` |
+| Go | 1.27.3 | https://go.dev/dl/ (also declared in `go.mod`) |
+| mygo CLI | v0.9.2 | pinned via the `tool` directive in `go.mod` |
 
 Platform-specific requirements:
 
 - **macOS**: install Xcode Command Line Tools — `xcode-select --install`
-- **Windows**: WebView2 Runtime (preinstalled on Windows 11)
+- **Windows**: no WebView2 runtime required (`mygo_nowebview`), Go toolchain only
 
-### 2. Clone and Install Dependencies
+### 2. Clone and Fetch Dependencies
 
 ```bash
-# Clone the repository
 git clone https://github.com/clip-rss/clip.git
 cd clip
-
-# Install frontend dependencies
-cd frontend
-pnpm install
-cd ..
-
-# Pull Go dependencies
-go mod tidy
+go mod download
 ```
 
-### 3. Development Mode (Hot Reload)
+### 3. Development Mode
 
 ```bash
-wails3 task dev
+# Windows (PowerShell)
+$env:GOFLAGS='-tags=mygo_nowebview'
+$env:CLIP_MYGO_DEV_DATA_DIR='.plan/mygo-dev'
+go tool mygo dev
+
+# macOS / Linux (the mygo_nowebview tag only applies to Windows)
+CLIP_MYGO_DEV_DATA_DIR=.plan/mygo-dev go tool mygo dev
 ```
 
-> Starts the Vite dev server and Go backend; changes apply live.
+> Dev builds require an isolated data directory; they never touch the real
+> user data directory (`%AppData%/clip` on Windows).
 
 ### 4. Build & Package
 
 ```bash
-# Build the binary for the current platform
-wails3 task build
+# Development binary for the current platform
+GOFLAGS=-tags=mygo_nowebview go tool mygo build
 
-# Package a distributable installer (macOS → .app / Windows → installer)
-wails3 task package
+# Production build (Windows)
+GOFLAGS=-tags=production,mygo_nowebview go tool mygo build -platform windows/amd64
+
+# Unsigned macOS .app candidate, cross-built from another OS
+GOFLAGS=-tags=production go tool mygo build -platform darwin/arm64 -skip-dmg
 ```
 
-Artifacts are output to the `bin/` directory.
+Artifacts are written under `bin/mygo/<os>-<arch>/`; for example, the Windows
+build is `bin/mygo/windows-amd64/Clip.exe`. On Windows,
+`scripts/build-release.ps1` builds the production binary, installer, update zip,
+`SHA256SUMS` and `metadata.json` into `bin/dist/`.
+
+On macOS, `scripts/build-release-macos.sh` builds the signed `.app`, `.dmg`,
+the updater zip, `SHA256SUMS` and `metadata-macos.json` into `bin/dist/`; it
+must run on a Mac. Pass `--notarize <keychain-profile>` to notarize and staple
+the app and disk image; notarization also needs a Developer ID identity
+(`--sign` or `macos.signingIdentity`). Run the Windows script first, then the
+macOS script on a Mac: the macOS script merges its entries into an existing
+`SHA256SUMS`, while the Windows script rewrites the file.
 
 ### 5. Tests
 
 ```bash
-# Go backend tests
 go test ./...
-
-# Frontend type check + unit tests
-cd frontend
-pnpm typecheck
-pnpm test
+go test -tags production ./...
+go vet ./...
+go tool mygo vet ./cmd/clip-mygo
 ```
-
-### Extra: Regenerate Frontend Bindings
-
-After modifying bound methods or Go models under `api/`, regenerate the frontend TS bindings:
-
-```bash
-wails3 generate bindings
-```
-
-Do not hand-edit files under `frontend/bindings/`.
 
 ## License
 

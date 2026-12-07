@@ -142,7 +142,7 @@ func (h *formatHandler) moduleOf(r slog.Record) string {
 //
 // 优先取记录上显式的 source 属性：包装函数在真正的调用点算好放进来（slog 记录的
 // Record.PC 只指向「直接调用者」，多一层包装就丢了调用点，见 logging.go 的 callerSource）。
-// 没有该属性时按 Record.PC 还原，覆盖直接调 logger.* 的调用方（如 Wails 内部）。
+// 没有该属性时按 Record.PC 还原，覆盖直接调 logger.* 的调用方（如框架内部）。
 // 空串表示没有 Go 调用点，渲染时省略来源位。
 func (h *formatHandler) sourceOf(r slog.Record) string {
 	if s, ok := findAttr(h.attrs, sourceKey); ok {

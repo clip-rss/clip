@@ -32,7 +32,8 @@ import (
 	"github.com/clip-rss/clip/internal/fetcher"
 )
 
-// PathPrefix 是代理路由。⚠️ 与 frontend/src/Utils/Media.ts 的常量是一份契约，两侧必须同时改。
+// PathPrefix 是代理路由。⚠️ 与 internal/readermedia/relay.go 的转发路径是一份契约，
+// 两侧必须同时改。
 const PathPrefix = "/__clip/media"
 
 const (

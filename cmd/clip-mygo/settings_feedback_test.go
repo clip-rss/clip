@@ -125,7 +125,7 @@ func TestSettingsOperationLoadsButtonAndToastsFailureAndCancellation(t *testing.
 		t.Fatal("failed operation displayed a success toast")
 	}
 	v.settingsPage.tab = "data"
-	v.settingsOperation("settings.data.export", func(context.Context) (feedbackMessage, error) {
+	v.settingsOperation("settings.data.clearCacheBtn", func(context.Context) (feedbackMessage, error) {
 		return feedbackMessage{key: "settings.data.exportSuccess"}, nil
 	}, nil)
 	tt.Frame()
@@ -173,7 +173,7 @@ func TestSettingsAsyncButtonsShowLoadingWithoutToast(t *testing.T) {
 				t.Fatal("loading displayed a toast")
 			}
 			switch test.action {
-			case "settings.proxy.testBtn", "settings.backup.webdav.test", "settings.backup.opml.refresh", "settings.data.restoreBtn":
+			case "settings.proxy.testBtn", "settings.backup.webdav.test", "settings.backup.opml.refresh", "settings.data.restoreBtn", "settings.data.export", "settings.data.backupBtn":
 				if _, ok := tt.AccessByRole(ui.RoleButton, v.text("native.cancel")); ok {
 					t.Fatal("operation that hides the top cancel button exposed one")
 				}

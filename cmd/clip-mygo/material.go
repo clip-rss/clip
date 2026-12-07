@@ -5,6 +5,32 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// glassSeamOverlap is how far a toolbar's glass extends past its visible
+// rectangle. The plugin's rim and refraction follow the glass's own edges;
+// where two panes' toolbars meet, those edges would draw a dark line along
+// the seam, and near the toolbar's top and bottom the edge treatment turns
+// into short hairlines. A clipping wrapper keeps the overhang out of sight,
+// so the visible glass stops clear of every edge except where the toolbar
+// border is drawn.
+const glassSeamOverlap float32 = 10
+
+// glassVerticalOverscan is how far the glass extends above and below the
+// toolbar before the wrapper clips it. It has to clear the shader's bezel
+// (~36 DIP) so the toolbar's own top and bottom edges never reach the
+// visible band: otherwise their rim curls into the seam as short hairlines.
+const glassVerticalOverscan float32 = 20
+
+// toolbarGlass paints the glass behind a toolbar, overhanging its rectangle
+// on the sides and clipped back to it above and below. The pane clip hides
+// the side overhang; this wrapper hides the vertical edge treatment, so no
+// rim runs along the toolbar's ends where they meet a neighbouring pane.
+func toolbarGlass(c *ui.Context, material ui.Material) {
+	ui.Box(c).Absolute().Left(-glassSeamOverlap).Right(-glassSeamOverlap).Top(0).Bottom(0).ZIndex(-1).PassThrough().Clip().Children(func() {
+		ui.Box(c).Absolute().Left(0).Right(0).
+			Top(-glassVerticalOverscan).Bottom(-glassVerticalOverscan).PassThrough().Material(material)
+	})
+}
+
 func (v *runtimeView) progressiveToolbarBlurEnabled(c *ui.Context) bool {
 	preferences := c.Preferences()
 	return v.settings.LiquidGlass && !preferences.ReduceTransparency && !preferences.HighContrast

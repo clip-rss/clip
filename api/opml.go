@@ -38,9 +38,8 @@ type OPMLService struct {
 }
 
 // NewOPMLService 创建 OPMLService。emit 为进度事件推送函数（与 scheduler.Emitter.Emit
-// 签名一致），可为 nil。emitter 通过构造参数而非导出方法注入：导出方法会被 wails3 绑定，
-// 其 *OPMLService 返回值会让该类型同时被当作 service 和 model，生成的 index.js
-// 出现重复导出导致前端构建失败。
+// 签名一致），可为 nil。emitter 通过构造参数而非导出方法注入：装配期依赖不应
+// 成为 Service 的公开接口。
 func NewOPMLService(st *store.Store, client *fetcher.Client, emit func(name string, data any)) *OPMLService {
 	return NewOPMLServiceWithSaveDialog(st, client, emit, defaultOPMLSaveDialog)
 }

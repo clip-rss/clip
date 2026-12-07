@@ -146,7 +146,8 @@ func (s *FontService) fetchFontCatalog(ctx context.Context) (*FontCatalog, error
 	return &cat, nil
 }
 
-// FontDownloadProgressEvent 是字体下载进度事件名，前端 Events.ts 里有一份同名镜像。
+// FontDownloadProgressEvent 是字体下载进度事件名，消费方见
+// cmd/clip-mygo/business_events.go。
 const FontDownloadProgressEvent = "fonts:download:progress"
 
 // DownloadFont 把指定字体族的全部字重下载到本地字体目录的 <id>/ 子目录下

@@ -1,11 +1,10 @@
-// Package api 提供 Wails 绑定方法，暴露给前端调用。
+// Package api 提供应用服务层，供原生 UI 入口（cmd/clip-mygo）调用。
 //
 // 设计约定：
 //   - 每个领域一个 Service（FeedService / ItemService / CategoryService /
-//     SettingsService / OPMLService），由 main 注入 store/fetcher/scheduler 依赖。
-//   - 方法统一返回 (结果, error)：Wails 会把非 nil error 转为前端 Promise 的 reject，
-//     前端用 try/catch 即可捕获，无需自定义返回信封。
-//   - 入参/返回使用 store 包的模型，经 wails3 generate bindings 生成对应 TS 类型。
+//     SettingsService / OPMLService），由入口注入 store/fetcher/scheduler 依赖。
+//   - 方法统一返回 (结果, error)，由入口转为界面反馈，无需自定义返回信封。
+//   - 入参/返回使用 store 包的模型，可直接用于原生视图渲染。
 package api
 
 import (

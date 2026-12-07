@@ -36,7 +36,7 @@ func TestNativeAppearancePreservesChineseLocaleRegion(t *testing.T) {
 }
 
 func TestNativeSemanticPaletteMatchesRetainedCSS(t *testing.T) {
-	source, err := os.ReadFile("../../frontend/src/Styles/global.css")
+	source, err := os.ReadFile("testdata/retained-theme.css")
 	if err != nil {
 		t.Fatal(err)
 	}

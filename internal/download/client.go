@@ -1,11 +1,8 @@
-// Package updatesrc 提供软件更新的下载源：一个面向弱网优化的 HTTP 客户端，
-// 以及包装 Wails GitHub provider、支持断点续传的 Provider。
+// Package download 提供面向弱网优化的下载能力：断点续传、分段超时与重试。
 //
-// 存在的理由是 Wails 的默认配置在中国大陆网络下必然失败：
-// pkg/updater/providers/github 未注入 HTTPClient 时用 &http.Client{Timeout: 30s}，
-// 而 http.Client.Timeout 覆盖「连接 + 重定向 + 读完整个 body」，对 ~8 MB 的更新包
-// 等于要求全程跑满 260 KB/s。它的 Download 也是单发 GET，无 Range、无重试，
-// 传到 90% 遇到一个 RST 就得从零重来。
+// 更新安装包和远程字体都走这里，而不是 fetcher.Client：http.Client.Timeout
+// 覆盖「连接 + 重定向 + 读完整个 body」，对 8–32 MB 的文件等于要求全程跑满
+// 带宽；单发 GET 也没有 Range、没有重试，传到 90% 遇到一个 RST 就得从零重来。
 package download
 
 import (

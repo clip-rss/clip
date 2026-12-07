@@ -35,8 +35,10 @@ func (v *runtimeView) sortedItems() []store.Item {
 
 // articleListToolbar is the article column's own toolbar. The scope title
 // takes the room that the collapsed sidebar frees; filter, sort and batch
-// actions stay on the right. Search lives in the reader toolbar.
-func (v *runtimeView) articleListToolbar(c *ui.Context, blur bool) {
+// actions stay on the right. Search lives in the reader toolbar. With liquid
+// glass enabled it carries the reader toolbar's material and floats above the
+// scrolling rows, so the list top matches the article top.
+func (v *runtimeView) articleListToolbar(c *ui.Context, glassBar bool) {
 	_, left := v.columnToolbarInsets(c, "list")
 	order := "newest"
 	if v.interactions.oldestFirst {
@@ -49,11 +51,19 @@ func (v *runtimeView) articleListToolbar(c *ui.Context, blur bool) {
 	toolbar := ui.Row(c.Key("article-list-toolbar")).FillWidth().Height(shellToolbarHeight).Shrink(0).
 		Padding(8, 12, 8, left+8).Gap(4).AlignItems(ui.Center).Background(c.Theme().Surface).DragWindow().
 		Role(ui.RoleToolbar).Label(v.text("native.articleList"))
-	if blur {
-		toolbar.Background(ui.Transparent).ZIndex(1)
+	if glassBar {
+		// The glass is clipped back to the toolbar on every side: the shader's
+		// rim and refraction must stay outside the visible band so two
+		// adjacent toolbars do not draw a dark line where their edges meet.
+		material := readerGlass()
+		material.Interactive = false
+		toolbar.Background(ui.Transparent).ZIndex(1).BorderWidth(0, 0, 1).BorderColor(c.Theme().Border)
+		toolbar.Children(func() {
+			toolbarGlass(c, v.glassMaterial(material))
+		})
 	}
 	toolbar.Children(func() {
-		if !blur {
+		if !glassBar {
 			ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(1).Background(c.Theme().Border)
 		}
 		if v.state.SidebarCollapsed {
@@ -103,9 +113,9 @@ func (v *runtimeView) articleListToolbar(c *ui.Context, blur bool) {
 }
 
 func (v *runtimeView) articleList(c *ui.Context) {
-	blur := !v.listLoading && v.listError == "" && len(v.items) > 0 && v.progressiveToolbarBlurEnabled(c)
+	glassBar := !v.listLoading && v.listError == "" && len(v.items) > 0 && v.progressiveToolbarBlurEnabled(c)
 	ui.Column(c.Key("article-list")).Fill().MinHeight(0).Background(c.Theme().Surface).Label(v.text("native.articleList")).Description(v.articleScope()).Children(func() {
-		v.articleListToolbar(c, blur)
+		v.articleListToolbar(c, glassBar)
 		if v.listLoading {
 			if len(v.items) == 0 {
 				v.articleSkeleton(c)
@@ -200,10 +210,11 @@ func (v *runtimeView) articleList(c *ui.Context) {
 				}
 			})
 		}).Fill()
-		if blur {
-			const blurHeight = shellToolbarHeight + 8
-			list.Absolute().Top(0).Bottom(0).Left(0).Right(0).Padding(shellToolbarHeight, 0, 0).ScrollbarInsets(blurHeight, 0, 0)
-			progressiveToolbarBackdrop(c.Key("article-list-blur"), blurHeight)
+		if glassBar {
+			// Keep rows scrolling under the floating glass toolbar, exactly as
+			// the reader scroller does, so its material refracts the content.
+			const glassBarHeight = shellToolbarHeight + 8
+			list.Absolute().Top(0).Bottom(0).Left(0).Right(0).Padding(shellToolbarHeight, 0, 0).ScrollbarInsets(glassBarHeight, 0, 0)
 		}
 	})
 }

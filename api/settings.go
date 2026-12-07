@@ -36,9 +36,7 @@ type SettingsService struct {
 	// 用观察者而不是让 SettingsService 直接依赖 SyncService：后者要依赖前者
 	// （拉取得经 UpdateSettings 才能下发间隔到订阅源与调度器），双向依赖会成环。
 	//
-	// ⚠️ 用接口而非 func()：wails3 generate bindings 会扫描 Service 的全部字段，
-	// 遇到函数类型就报「function types are not supported by encoding/json」。
-	// 该字段既不导出也不参与序列化，警告纯属噪音，但会出现在每次生成里。
+	// 用接口而非 func()：语义更明确，单测里也更容易替换成记录型实现。
 	onChanged SettingsObserver
 }
 
@@ -51,8 +49,7 @@ type ProxyApplier interface {
 
 // SettingsObserver 关心设置变更的一方。由 SyncService 实现。
 //
-// 方法有意不导出：同包内未导出方法即可满足接口，而导出方法会被 wails3
-// 生成成前端绑定（见 sync.go 生命周期一节的说明）。
+// 方法有意不导出：同包内未导出方法即可满足接口，观察者不应成为公开 API。
 type SettingsObserver interface {
 	notifySettingsChanged()
 }
@@ -76,10 +73,8 @@ func NewSettingsServiceWithPlatform(st *store.Store, sch *scheduler.Scheduler, p
 
 // ObserveSettings 把 o 注册为 svc 的设置变更观察者。
 //
-// ⚠️ 写成包级函数而非 SettingsService 的方法，是因为 wails3 会把 Service 上
-// **每一个导出方法**都生成成前端可调用的绑定。这是装配期的接线，只该由 main 调用，
-// 不该出现在前端 API 里（而且它的接口参数也无法序列化，会一直报警告）。
-// 包级函数不参与 Service 绑定，同时仍能访问未导出字段。
+// 写成包级函数而非 SettingsService 的方法：这是装配期接线，只该由应用入口调用，
+// 不该出现在 Service 的公开接口里；包级函数仍能访问未导出字段。
 //
 // 只应在应用装配阶段调用，不是线程安全的。
 func ObserveSettings(svc *SettingsService, o SettingsObserver) {

@@ -1,0 +1,44 @@
+/*
+Frozen copy of the two theme-token blocks from the retired Wails/React
+frontend (frontend/src/Styles/global.css), kept only as the reference palette
+for TestNativeSemanticPaletteMatchesRetainedCSS. Do not extend this file; new
+UI must use cmd/clip-mygo/theme.go.
+*/
+
+.theme-light {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f3f4f6;
+    --bg-tertiary: #e5e7eb;
+    --text-primary: #111827;
+    --text-secondary: #586372;
+    --text-tertiary: #9ca3af;
+    --accent: #2563eb;
+    --star: #d97706;
+    --warning: #fa8c16;
+    --danger: #f5222d;
+    --success: #15803d;
+    --border: #e5e7eb;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    --scrollbar-thumb: rgba(17, 24, 39, 0.3);
+    --scrollbar-thumb-hover: rgba(17, 24, 39, 0.5);
+    --scrollbar-thumb-active: rgba(17, 24, 39, 0.65);
+}
+
+.theme-dark {
+    --bg-primary: #1e1e1e;
+    --bg-secondary: #252526;
+    --bg-tertiary: #333333;
+    --text-primary: #e5e7eb;
+    --text-secondary: #9ca3af;
+    --text-tertiary: #6b7280;
+    --accent: #60a5fa;
+    --star: #fbbf24;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --success: #4ade80;
+    --border: #3a3a3c;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --scrollbar-thumb: rgba(229, 231, 235, 0.28);
+    --scrollbar-thumb-hover: rgba(229, 231, 235, 0.48);
+    --scrollbar-thumb-active: rgba(229, 231, 235, 0.62);
+}

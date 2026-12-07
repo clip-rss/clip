@@ -34,13 +34,6 @@ type ServicePlatforms struct {
 	Emit     func(string, any)
 }
 
-// LegacyServicePlatforms keeps the retained entry's platform defaults confined
-// to one place; native builds supply their own implementations instead.
-func LegacyServicePlatforms() ServicePlatforms {
-	return ServicePlatforms{Settings: defaultSettingsPlatform(), System: defaultSystemPlatform(), SaveOPML: defaultOPMLSaveDialog,
-		Fonts: defaultFontPlatform()}
-}
-
 type ServiceGraphOptions struct {
 	Context        context.Context
 	Platforms      ServicePlatforms

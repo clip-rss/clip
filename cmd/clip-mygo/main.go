@@ -118,7 +118,9 @@ func run() (result error) {
 	}
 	version := mygo.App.Version()
 	if version == "" {
-		version = "0.9.0"
+		// mygo build injects mygo.json's version through ldflags. A plain
+		// `go build` has no release version and must not masquerade as one.
+		version = "0.0.0-dev"
 	}
 	services, err := clipruntime.OpenServicesWithOptions(paths, clipruntime.ServiceOptions{Platforms: platform.platforms(), NotificationSender: platform, Badge: platform, Version: version, ChangelogURL: "https://raw.githubusercontent.com/clip-rss/clip/main/CHANGELOG.md"})
 	if err != nil {

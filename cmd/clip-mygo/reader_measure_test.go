@@ -19,7 +19,7 @@ func TestReaderMatchedScreenshots(t *testing.T) {
 	if dir == "" {
 		t.Skip("set CLIP_READER_MATCHED_IMAGES for matched legacy/native review")
 	}
-	data, err := os.ReadFile("../../migration-mygo/reader-comparison.json")
+	data, err := os.ReadFile("testdata/reader-comparison.json")
 	if err != nil {
 		t.Fatal(err)
 	}
