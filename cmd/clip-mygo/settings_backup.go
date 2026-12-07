@@ -14,85 +14,109 @@ import (
 func (v *runtimeView) settingsBackup(c *ui.Context) {
 	s := &v.settingsPage
 	ui.Text(c, v.text("settings.backup.webdav.title")).FontSize(18).Bold()
+	items := make([]func(*ui.Context), 0, 6)
 	for _, field := range []struct {
 		key, description string
 		value            *string
 	}{{"url", "settings.backup.webdav.urlDesc", &s.webdav.URL}, {"username", "", &s.webdav.Username}, {"password", "settings.backup.webdav.passwordDesc", &s.webdav.Password}} {
 		key := "settings.backup.webdav." + field.key
-		v.settingsItem(c, key, field.description, func(c *ui.Context) {
-			input := ui.TextInput(c.Key("webdav-"+field.key), field.value).FillWidth().Label(v.text(key)).Disabled(s.busy)
-			if field.key == "password" {
-				input.Password()
-				if s.hasPassword {
-					input.Placeholder(v.text("settings.backup.webdav.passwordKeep"))
+		items = append(items, func(c *ui.Context) {
+			v.settingsItem(c, key, field.description, func(c *ui.Context) {
+				input := ui.TextInput(c.Key("webdav-"+field.key), field.value).FillWidth().Label(v.text(key)).Disabled(s.busy)
+				if field.key == "password" {
+					input.Password()
+					if s.hasPassword {
+						input.Placeholder(v.text("settings.backup.webdav.passwordKeep"))
+					}
 				}
-			}
+			})
 		})
 	}
-	v.settingsItem(c, "settings.backup.webdav.test", "", func(c *ui.Context) {
-		v.settingsActionButton(c, "settings.backup.webdav.test", "settings.backup.webdav.test").Disabled(s.busy).OnClick(func() {
-			cfg, service := s.webdav, v.services.Business.WebDAV
-			v.settingsOperation("settings.backup.webdav.test", func(ctx context.Context) (feedbackMessage, error) {
-				result, err := api.TestWebDAVConnectionContext(ctx, service, cfg)
-				if err == nil && !result.OK {
-					err = fmt.Errorf("%s %s", result.Message, result.Hint)
-				}
-				return feedbackMessage{key: "settings.backup.webdav.testSuccess"}, err
-			}, nil)
-		})
-	})
-	v.settingsItem(c, "settings.backup.webdav.save", "", func(c *ui.Context) {
-		shellButton(c, v.text("settings.backup.webdav.save")).Disabled(s.busy).OnClick(func() {
-			if err := v.services.Business.WebDAV.SaveWebDAVConfig(s.webdav); err != nil {
-				v.setSettingsError(err.Error())
-				return
-			}
-			cfg, err := v.services.Business.WebDAV.GetWebDAVConfig()
-			if err != nil {
-				v.setSettingsError(err.Error())
-				return
-			}
-			s.webdav.Password, s.hasPassword = "", cfg.HasPassword
-			s.backups = nil
-			v.setSettingsMessage(feedbackMessage{key: "settings.backup.webdav.saved"})
-		})
-	})
-	v.settingsItem(c, "settings.backup.webdav.clear", "settings.backup.webdav.clearDesc", func(c *ui.Context) {
-		shellButton(c, v.text("settings.backup.webdav.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-webdav" })
-	})
+	items = append(items,
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.webdav.test", "", func(c *ui.Context) {
+				v.settingsActionButton(c, "settings.backup.webdav.test", "settings.backup.webdav.test").Disabled(s.busy).OnClick(func() {
+					cfg, service := s.webdav, v.services.Business.WebDAV
+					v.settingsOperation("settings.backup.webdav.test", func(ctx context.Context) (feedbackMessage, error) {
+						result, err := api.TestWebDAVConnectionContext(ctx, service, cfg)
+						if err == nil && !result.OK {
+							err = fmt.Errorf("%s %s", result.Message, result.Hint)
+						}
+						return feedbackMessage{key: "settings.backup.webdav.testSuccess"}, err
+					}, nil)
+				})
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.webdav.save", "", func(c *ui.Context) {
+				shellButton(c, v.text("settings.backup.webdav.save")).Disabled(s.busy).OnClick(func() {
+					if err := v.services.Business.WebDAV.SaveWebDAVConfig(s.webdav); err != nil {
+						v.setSettingsError(err.Error())
+						return
+					}
+					cfg, err := v.services.Business.WebDAV.GetWebDAVConfig()
+					if err != nil {
+						v.setSettingsError(err.Error())
+						return
+					}
+					s.webdav.Password, s.hasPassword = "", cfg.HasPassword
+					s.backups = nil
+					v.setSettingsMessage(feedbackMessage{key: "settings.backup.webdav.saved"})
+				})
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.webdav.clear", "settings.backup.webdav.clearDesc", func(c *ui.Context) {
+				shellButton(c, v.text("settings.backup.webdav.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-webdav" })
+			})
+		},
+	)
+	settingsRows(c, items...)
 	ui.Text(c, v.text("settings.backup.opml.title")).FontSize(18).Bold()
-	v.settingsItem(c, "settings.backup.opml.retention", "settings.backup.opml.retentionDesc", func(c *ui.Context) {
-		ui.Row(c).Width(100).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-			ui.Text(c, strconv.Itoa(int(s.retention))).Width(32).SingleLine()
-			ui.Stepper(c.Key("retention"), &s.retention, 1, 100, 1).Label(v.text("settings.backup.opml.retention")).Disabled(s.busy)
-		})
-	})
-	v.settingsItem(c, "settings.backup.opml.save", "", func(c *ui.Context) {
-		shellButton(c, v.text("settings.backup.opml.save")).Disabled(s.busy).OnClick(func() {
-			if err := v.services.Business.OPMLBackup.SaveOPMLBackupConfig(opmlbackup.Config{Retention: int(s.retention)}); err != nil {
-				v.setSettingsError(err.Error())
-				return
-			}
-			v.setSettingsMessage(feedbackMessage{key: "settings.backup.opml.saved"})
-		})
-	})
 	last := v.text("settings.backup.opml.never")
 	if !s.backupStatus.LastBackupAt.IsZero() {
 		last = s.backupStatus.LastBackupAt.Local().Format("2006-01-02 15:04:05")
 	}
-	ui.Text(c, v.text("settings.backup.opml.lastBackup")+": "+last).Wrap()
-	v.settingsItem(c, "settings.backup.opml.backupNow", "", func(c *ui.Context) {
-		v.settingsActionButton(c, "settings.backup.opml.backupNow", "settings.backup.opml.backupNow").Disabled(s.busy || s.webdav.URL == "").OnClick(func() {
-			service := v.services.Business.OPMLBackup
-			v.settingsOperation("settings.backup.opml.backupNow", func(ctx context.Context) (feedbackMessage, error) {
-				info, err := api.BackupOPMLToCloudContext(ctx, service)
-				return feedbackMessage{key: "settings.backup.opml.backupSuccess", parameters: map[string]string{"size": fmt.Sprintf("%.1f", float64(info.Size)/1024)}}, err
-			}, v.reloadBackupHistory)
-		})
-	})
-	v.settingsItem(c, "settings.backup.opml.refresh", "", func(c *ui.Context) {
-		v.settingsActionButton(c, "settings.backup.opml.refresh", "settings.backup.opml.refresh").Disabled(s.busy || s.webdav.URL == "").OnClick(v.reloadBackupHistory)
-	})
+	settingsRows(c,
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.opml.retention", "settings.backup.opml.retentionDesc", func(c *ui.Context) {
+				ui.Row(c).Width(100).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+					ui.Text(c, strconv.Itoa(int(s.retention))).Width(32).SingleLine()
+					ui.Stepper(c.Key("retention"), &s.retention, 1, 100, 1).Label(v.text("settings.backup.opml.retention")).Disabled(s.busy)
+				})
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.opml.save", "", func(c *ui.Context) {
+				shellButton(c, v.text("settings.backup.opml.save")).Disabled(s.busy).OnClick(func() {
+					if err := v.services.Business.OPMLBackup.SaveOPMLBackupConfig(opmlbackup.Config{Retention: int(s.retention)}); err != nil {
+						v.setSettingsError(err.Error())
+						return
+					}
+					v.setSettingsMessage(feedbackMessage{key: "settings.backup.opml.saved"})
+				})
+			})
+		},
+		func(c *ui.Context) {
+			ui.Text(c, v.text("settings.backup.opml.lastBackup")+": "+last).Wrap()
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.opml.backupNow", "", func(c *ui.Context) {
+				v.settingsActionButton(c, "settings.backup.opml.backupNow", "settings.backup.opml.backupNow").Disabled(s.busy || s.webdav.URL == "").OnClick(func() {
+					service := v.services.Business.OPMLBackup
+					v.settingsOperation("settings.backup.opml.backupNow", func(ctx context.Context) (feedbackMessage, error) {
+						info, err := api.BackupOPMLToCloudContext(ctx, service)
+						return feedbackMessage{key: "settings.backup.opml.backupSuccess", parameters: map[string]string{"size": fmt.Sprintf("%.1f", float64(info.Size)/1024)}}, err
+					}, v.reloadBackupHistory)
+				})
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.backup.opml.refresh", "", func(c *ui.Context) {
+				v.settingsActionButton(c, "settings.backup.opml.refresh", "settings.backup.opml.refresh").Disabled(s.busy || s.webdav.URL == "").OnClick(v.reloadBackupHistory)
+			})
+		},
+	)
 	ui.Text(c, v.text("settings.backup.opml.history")).Bold()
 	if len(s.backups) == 0 {
 		ui.Text(c, v.text("settings.backup.opml.historyEmpty")).Wrap()

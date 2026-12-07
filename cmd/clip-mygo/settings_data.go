@@ -12,61 +12,75 @@ import (
 
 func (v *runtimeView) settingsData(c *ui.Context) {
 	s := &v.settingsPage
-	v.settingsItem(c, "settings.data.dbPath", "settings.data.dbPathDesc", func(c *ui.Context) {
-		path := v.services.Business.Settings.DatabasePath()
-		ui.Text(c, path).FillWidth().SingleLine().Tooltip(path).Selectable()
-	})
-	v.settingsItem(c, "settings.data.clearCache", "settings.data.clearCacheDesc", func(c *ui.Context) {
-		ui.Text(c, fmt.Sprintf("%.1f MiB", float64(s.cache.EstimatedBytes)/(1024*1024))).SingleLine()
-		v.settingsActionButton(c, "settings.data.clearCacheBtn", "settings.data.clearCacheBtn").Disabled(s.busy || s.cache.CacheCount == 0 || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("clear-cache") })
-	})
-	v.settingsItem(c, "settings.data.opml", "settings.data.opmlDesc", func(c *ui.Context) {
-		importButton := ui.MenuButton(c.Key("opml-import"), v.text("settings.data.import"), func(m *ui.Menu) {
-			if m.Item(v.text("settings.data.importLocal")).Disabled(v.importSource == nil).Chosen() {
-				v.importOPML()
-			}
-			if m.Item(v.text("native.remoteOPML")).Chosen() {
-				v.openRemoteOPML()
-			}
-		}).Radius(shellButtonRadius).Label(v.text("settings.data.import")).Disabled(v.importing || s.busy).Busy(v.importing)
-		if v.importing {
-			importButton.Row().Gap(6).AlignItems(ui.Center).Children(func() {
-				v.loadingIndicator(c).Size(14, 14).Shrink(0)
+	settingsRows(c,
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.data.dbPath", "settings.data.dbPathDesc", func(c *ui.Context) {
+				path := v.services.Business.Settings.DatabasePath()
+				ui.Text(c, path).FillWidth().SingleLine().Tooltip(path).Selectable()
 			})
-		}
-		v.settingsActionButton(c, "settings.data.export", "settings.data.export").Disabled(s.busy).OnClick(func() {
-			service := v.services.Business.OPML
-			v.settingsOperation("settings.data.export", func(context.Context) (feedbackMessage, error) {
-				saved, err := service.ExportOPML()
-				if !saved {
-					return feedbackMessage{}, err
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.data.clearCache", "settings.data.clearCacheDesc", func(c *ui.Context) {
+				ui.Text(c, fmt.Sprintf("%.1f MiB", float64(s.cache.EstimatedBytes)/(1024*1024))).SingleLine()
+				v.settingsActionButton(c, "settings.data.clearCacheBtn", "settings.data.clearCacheBtn").Disabled(s.busy || s.cache.CacheCount == 0 || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("clear-cache") })
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.data.opml", "settings.data.opmlDesc", func(c *ui.Context) {
+				importButton := ui.MenuButton(c.Key("opml-import"), v.text("settings.data.import"), func(m *ui.Menu) {
+					if m.Item(v.text("settings.data.importLocal")).Disabled(v.importSource == nil).Chosen() {
+						v.importOPML()
+					}
+					if m.Item(v.text("native.remoteOPML")).Chosen() {
+						v.openRemoteOPML()
+					}
+				}).Radius(shellButtonRadius).Label(v.text("settings.data.import")).Disabled(v.importing || s.busy).Busy(v.importing)
+				if v.importing {
+					importButton.Row().Gap(6).AlignItems(ui.Center).Children(func() {
+						v.loadingIndicator(c).Size(14, 14).Shrink(0)
+					})
 				}
-				return feedbackMessage{key: "native.settingsExported"}, err
-			}, nil)
-		})
-	})
-	v.settingsItem(c, "settings.data.backup", "settings.data.backupDesc", func(c *ui.Context) {
-		v.settingsActionButton(c, "settings.data.backupBtn", "settings.data.backupBtn").Disabled(s.busy).OnClick(func() {
-			service := v.services.Business.Settings
-			v.settingsOperation("settings.data.backupBtn", func(context.Context) (feedbackMessage, error) {
-				saved, err := service.BackupDatabase()
-				if !saved {
-					return feedbackMessage{}, err
-				}
-				return feedbackMessage{key: "native.settingsExported"}, err
-			}, nil)
-		})
-	})
-	v.settingsItem(c, "settings.data.restore", "settings.data.restoreDesc", func(c *ui.Context) {
-		v.settingsActionButton(c, "settings.data.restoreBtn", "settings.data.restoreBtn").Disabled(s.busy || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("restore-db") })
-	})
-	v.settingsItem(c, "settings.log.title", "settings.log.desc", func(c *ui.Context) {
-		shellButton(c, v.text("settings.log.openDir")).OnClick(func() {
-			if err := v.services.Business.System.OpenLogDir(); err != nil {
-				v.setSettingsError(err.Error())
-			}
-		})
-	})
+				v.settingsActionButton(c, "settings.data.export", "settings.data.export").Disabled(s.busy).OnClick(func() {
+					service := v.services.Business.OPML
+					v.settingsOperation("settings.data.export", func(context.Context) (feedbackMessage, error) {
+						saved, err := service.ExportOPML()
+						if !saved {
+							return feedbackMessage{}, err
+						}
+						return feedbackMessage{key: "native.settingsExported"}, err
+					}, nil)
+				})
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.data.backup", "settings.data.backupDesc", func(c *ui.Context) {
+				v.settingsActionButton(c, "settings.data.backupBtn", "settings.data.backupBtn").Disabled(s.busy).OnClick(func() {
+					service := v.services.Business.Settings
+					v.settingsOperation("settings.data.backupBtn", func(context.Context) (feedbackMessage, error) {
+						saved, err := service.BackupDatabase()
+						if !saved {
+							return feedbackMessage{}, err
+						}
+						return feedbackMessage{key: "native.settingsExported"}, err
+					}, nil)
+				})
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.data.restore", "settings.data.restoreDesc", func(c *ui.Context) {
+				v.settingsActionButton(c, "settings.data.restoreBtn", "settings.data.restoreBtn").Disabled(s.busy || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("restore-db") })
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.log.title", "settings.log.desc", func(c *ui.Context) {
+				shellButton(c, v.text("settings.log.openDir")).OnClick(func() {
+					if err := v.services.Business.System.OpenLogDir(); err != nil {
+						v.setSettingsError(err.Error())
+					}
+				})
+			})
+		},
+	)
 }
 
 func (v *runtimeView) confirmDataAction(action string) {

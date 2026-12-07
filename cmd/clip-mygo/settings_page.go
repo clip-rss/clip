@@ -113,9 +113,8 @@ func (v *runtimeView) settingsOperation(action string, work func(context.Context
 func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 	v.initializeSettingsPage()
 	ui.Column(c.Key("settings-page")).Fill().MinHeight(0).Children(func() {
-		ui.Column(c.Key("settings-header")).FillWidth().Shrink(0).Padding(20, 24, 12).Gap(12).Children(func() {
+		ui.Column(c.Key("settings-header")).FillWidth().Shrink(0).Padding(20, 24, 20).Gap(12).Children(func() {
 			v.settingsTabs(c)
-			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
 		})
 		tab := v.settingsPage.tab
 		if tab == "" {
@@ -183,10 +182,14 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 		v.settingsReading(c, false)
 		v.settingsReading(c, true)
 	case "theme":
-		v.settingsChoice(c, "settings.theme.theme", "settings.theme.themeDesc", v.settings.Theme, []string{"system", "light", "dark"}, "theme.", func(value string) {
-			v.updateAppearance(func(s *store.Settings) { s.Theme = value })
-		})
-		v.settingsAccent(c)
+		settingsRows(c,
+			func(c *ui.Context) {
+				v.settingsChoice(c, "settings.theme.theme", "settings.theme.themeDesc", v.settings.Theme, []string{"system", "light", "dark"}, "theme.", func(value string) {
+					v.updateAppearance(func(s *store.Settings) { s.Theme = value })
+				})
+			},
+			v.settingsAccent,
+		)
 	case "notification":
 		badgeLabel := "native.unreadBadge"
 		badgeDescription := "settings.notification.unreadBadgeDesc"
@@ -194,19 +197,33 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 			badgeLabel = "settings.notification.unreadBadgeWin"
 			badgeDescription = "settings.notification.unreadBadgeWinDesc"
 		}
-		v.settingsChoice(c, "settings.notification.title", "settings.notification.modeDesc", v.settings.NotificationMode, []string{"each", "summary", "off"}, "settings.notification.", func(value string) {
-			v.updateAppearance(func(s *store.Settings) { s.NotificationMode = value })
-		})
-		v.settingsToggle(c, badgeLabel, badgeDescription, v.settings.ShowUnreadBadge, func(value bool) {
-			v.updateAppearance(func(s *store.Settings) { s.ShowUnreadBadge = value })
-			if err := v.services.SyncBadge(context.Background()); err != nil {
-				v.setSettingsError(err.Error())
-			}
-		})
+		settingsRows(c,
+			func(c *ui.Context) {
+				v.settingsChoice(c, "settings.notification.title", "settings.notification.modeDesc", v.settings.NotificationMode, []string{"each", "summary", "off"}, "settings.notification.", func(value string) {
+					v.updateAppearance(func(s *store.Settings) { s.NotificationMode = value })
+				})
+			},
+			func(c *ui.Context) {
+				v.settingsToggle(c, badgeLabel, badgeDescription, v.settings.ShowUnreadBadge, func(value bool) {
+					v.updateAppearance(func(s *store.Settings) { s.ShowUnreadBadge = value })
+					if err := v.services.SyncBadge(context.Background()); err != nil {
+						v.setSettingsError(err.Error())
+					}
+				})
+			},
+		)
 	case "accessibility":
-		v.settingsToggle(c, "settings.accessibility.liquidGlass", "settings.accessibility.liquidGlassDesc", v.settings.LiquidGlass, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.LiquidGlass = value }) })
-		v.settingsToggle(c, "settings.accessibility.reduceMotion", "settings.accessibility.reduceMotionDesc", v.settings.ReduceMotion, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.ReduceMotion = value }) })
-		v.settingsToggle(c, "settings.accessibility.showFocusIndicator", "settings.accessibility.showFocusIndicatorDesc", v.settings.ShowFocusIndicator, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.ShowFocusIndicator = value }) })
+		settingsRows(c,
+			func(c *ui.Context) {
+				v.settingsToggle(c, "settings.accessibility.liquidGlass", "settings.accessibility.liquidGlassDesc", v.settings.LiquidGlass, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.LiquidGlass = value }) })
+			},
+			func(c *ui.Context) {
+				v.settingsToggle(c, "settings.accessibility.reduceMotion", "settings.accessibility.reduceMotionDesc", v.settings.ReduceMotion, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.ReduceMotion = value }) })
+			},
+			func(c *ui.Context) {
+				v.settingsToggle(c, "settings.accessibility.showFocusIndicator", "settings.accessibility.showFocusIndicatorDesc", v.settings.ShowFocusIndicator, func(value bool) { v.updateAppearance(func(s *store.Settings) { s.ShowFocusIndicator = value }) })
+			},
+		)
 	case "proxy":
 		v.settingsProxy(c)
 	case "backup":
@@ -218,23 +235,33 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 	case "about":
 		v.settingsAbout(c)
 	default:
-		v.settingsChoice(c, "settings.general.language", "settings.general.languageDesc", v.settings.Language, []string{"zh", "zh-TW", "en"}, "", func(value string) { v.updateAppearance(func(s *store.Settings) { s.Language = value }) })
-		v.settingsChoice(c, "settings.general.startupFilter", "settings.general.startupFilterDesc", v.startupFilter, articleFilters[:], "article.filter.", func(value string) {
-			if err := v.services.Store.SetJSONSetting(startupFilterKey, value); err != nil {
-				v.setSettingsError(err.Error())
-				return
-			}
-			v.startupFilter = value
-			v.setSettingsMessage(feedbackMessage{})
-		})
-		v.settingsChoice(c, "settings.general.updateInterval", "settings.general.updateIntervalDesc", strconv.Itoa(v.settings.DefaultUpdateInterval), []string{"30", "60", "120", "0"}, "native.interval.", func(value string) {
-			number, _ := strconv.Atoi(value)
-			v.updateAppearance(func(s *store.Settings) { s.DefaultUpdateInterval = number })
-		})
-		v.settingsChoice(c, "settings.general.maxItems", "settings.general.maxItemsDesc", strconv.Itoa(v.settings.DefaultMaxItems), []string{"50", "100", "200", "500"}, "", func(value string) {
-			number, _ := strconv.Atoi(value)
-			v.updateAppearance(func(s *store.Settings) { s.DefaultMaxItems = number })
-		})
+		settingsRows(c,
+			func(c *ui.Context) {
+				v.settingsChoice(c, "settings.general.language", "settings.general.languageDesc", v.settings.Language, []string{"zh", "zh-TW", "en"}, "", func(value string) { v.updateAppearance(func(s *store.Settings) { s.Language = value }) })
+			},
+			func(c *ui.Context) {
+				v.settingsChoice(c, "settings.general.startupFilter", "settings.general.startupFilterDesc", v.startupFilter, articleFilters[:], "article.filter.", func(value string) {
+					if err := v.services.Store.SetJSONSetting(startupFilterKey, value); err != nil {
+						v.setSettingsError(err.Error())
+						return
+					}
+					v.startupFilter = value
+					v.setSettingsMessage(feedbackMessage{})
+				})
+			},
+			func(c *ui.Context) {
+				v.settingsChoice(c, "settings.general.updateInterval", "settings.general.updateIntervalDesc", strconv.Itoa(v.settings.DefaultUpdateInterval), []string{"30", "60", "120", "0"}, "native.interval.", func(value string) {
+					number, _ := strconv.Atoi(value)
+					v.updateAppearance(func(s *store.Settings) { s.DefaultUpdateInterval = number })
+				})
+			},
+			func(c *ui.Context) {
+				v.settingsChoice(c, "settings.general.maxItems", "settings.general.maxItemsDesc", strconv.Itoa(v.settings.DefaultMaxItems), []string{"50", "100", "200", "500"}, "", func(value string) {
+					number, _ := strconv.Atoi(value)
+					v.updateAppearance(func(s *store.Settings) { s.DefaultMaxItems = number })
+				})
+			},
+		)
 	}
 }
 
@@ -251,119 +278,148 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 		for _, font := range v.readerFonts {
 			families = append(families, font.id)
 		}
-		v.settingsChoice(c, "reader.settings.font", "", family, families, "", func(value string) {
-			v.updateAppearance(func(s *store.Settings) {
-				if focus {
-					s.FocusFontFamily = value
-				} else {
-					s.ReaderFontFamily = value
-				}
-			})
-			v.readerReflow = true
-		})
-		if !focus {
-			v.settingsItem(c, "settings.fonts.title", "native.settingsDescriptions.fonts", func(c *ui.Context) {
-				shellButton(c, v.text("reader.settings.fontNew")).Label(v.text("settings.fonts.title")).Disabled(v.showFontWindow == nil).OnClick(func() {
-					if v.showFontWindow != nil {
-						v.showFontWindow()
-					}
-				})
-			})
-		}
-		number := float64(size)
-		v.settingsItem(c, "reader.settings.fontSize", "", func(c *ui.Context) {
-			ui.Row(c).Width(120).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-				ui.Text(c, strconv.Itoa(int(number))).Width(32).SingleLine()
-				ui.Stepper(c.Key("size"), &number, 10, 32, 1).Label(v.text("reader.settings.fontSize")).OnChange(func() {
-					v.updateAppearance(func(s *store.Settings) {
-						if focus {
-							s.FocusFontSize = int(number)
-						} else {
-							s.ReaderFontSize = int(number)
-						}
-					})
-					v.readerReflow = true
-				})
-			})
-		})
-		v.settingsChoice(c, "reader.settings.lineHeight", "", strconv.FormatFloat(line, 'f', 1, 64), []string{"1.5", "1.8", "2.0"}, "", func(value string) {
-			height, _ := strconv.ParseFloat(value, 64)
-			v.updateAppearance(func(s *store.Settings) {
-				if focus {
-					s.FocusLineHeight = height
-				} else {
-					s.ReaderLineHeight = height
-				}
-			})
-			v.readerReflow = true
-		})
 		width := v.settings.ReaderWidth
 		if focus {
 			width = v.settings.FocusWidth
 		}
-		v.settingsChoice(c, "reader.settings.width", "", width, []string{"640", "800", "full"}, "native.readerWidth.", func(value string) {
-			v.updateAppearance(func(s *store.Settings) {
-				if focus {
-					s.FocusWidth = value
-				} else {
-					s.ReaderWidth = value
-				}
-			})
-			v.readerReflow = true
-		})
-		v.settingsChoice(c, "reader.settings.background", "", background, []string{"default", "light", "dark"}, "reader.background.", func(value string) {
-			v.updateAppearance(func(s *store.Settings) {
-				if focus {
-					s.FocusBackground = value
-				} else {
-					s.ReaderBackground = value
-				}
-			})
-		})
+		number := float64(size)
+		items := []func(*ui.Context){
+			func(c *ui.Context) {
+				v.settingsChoice(c, "reader.settings.font", "", family, families, "", func(value string) {
+					v.updateAppearance(func(s *store.Settings) {
+						if focus {
+							s.FocusFontFamily = value
+						} else {
+							s.ReaderFontFamily = value
+						}
+					})
+					v.readerReflow = true
+				})
+			},
+		}
 		if !focus {
-			v.settingsChoice(c, "settings.reading.autoMarkRead", "settings.reading.autoMarkReadDesc", strconv.Itoa(v.settings.AutoMarkReadDelay), []string{"0", "2000", "5000", "-1"}, "native.autoMark.", func(value string) {
-				delay, _ := strconv.Atoi(value)
-				v.updateAppearance(func(s *store.Settings) { s.AutoMarkReadDelay = delay })
-				if v.requests != nil {
-					v.requests.CancelAutoRead()
-				}
+			items = append(items, func(c *ui.Context) {
+				v.settingsItem(c, "settings.fonts.title", "native.settingsDescriptions.fonts", func(c *ui.Context) {
+					shellButton(c, v.text("reader.settings.fontNew")).Label(v.text("settings.fonts.title")).Disabled(v.showFontWindow == nil).OnClick(func() {
+						if v.showFontWindow != nil {
+							v.showFontWindow()
+						}
+					})
+				})
 			})
 		}
+		items = append(items,
+			func(c *ui.Context) {
+				v.settingsItem(c, "reader.settings.fontSize", "", func(c *ui.Context) {
+					ui.Row(c).Width(120).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+						ui.Text(c, strconv.Itoa(int(number))).Width(32).SingleLine()
+						ui.Stepper(c.Key("size"), &number, 10, 32, 1).Label(v.text("reader.settings.fontSize")).OnChange(func() {
+							v.updateAppearance(func(s *store.Settings) {
+								if focus {
+									s.FocusFontSize = int(number)
+								} else {
+									s.ReaderFontSize = int(number)
+								}
+							})
+							v.readerReflow = true
+						})
+					})
+				})
+			},
+			func(c *ui.Context) {
+				v.settingsChoice(c, "reader.settings.lineHeight", "", strconv.FormatFloat(line, 'f', 1, 64), []string{"1.5", "1.8", "2.0"}, "", func(value string) {
+					height, _ := strconv.ParseFloat(value, 64)
+					v.updateAppearance(func(s *store.Settings) {
+						if focus {
+							s.FocusLineHeight = height
+						} else {
+							s.ReaderLineHeight = height
+						}
+					})
+					v.readerReflow = true
+				})
+			},
+			func(c *ui.Context) {
+				v.settingsChoice(c, "reader.settings.width", "", width, []string{"640", "800", "full"}, "native.readerWidth.", func(value string) {
+					v.updateAppearance(func(s *store.Settings) {
+						if focus {
+							s.FocusWidth = value
+						} else {
+							s.ReaderWidth = value
+						}
+					})
+					v.readerReflow = true
+				})
+			},
+			func(c *ui.Context) {
+				v.settingsChoice(c, "reader.settings.background", "", background, []string{"default", "light", "dark"}, "reader.background.", func(value string) {
+					v.updateAppearance(func(s *store.Settings) {
+						if focus {
+							s.FocusBackground = value
+						} else {
+							s.ReaderBackground = value
+						}
+					})
+				})
+			},
+		)
+		if !focus {
+			items = append(items,
+				func(c *ui.Context) {
+					v.settingsChoice(c, "settings.reading.autoMarkRead", "settings.reading.autoMarkReadDesc", strconv.Itoa(v.settings.AutoMarkReadDelay), []string{"0", "2000", "5000", "-1"}, "native.autoMark.", func(value string) {
+						delay, _ := strconv.Atoi(value)
+						v.updateAppearance(func(s *store.Settings) { s.AutoMarkReadDelay = delay })
+						if v.requests != nil {
+							v.requests.CancelAutoRead()
+						}
+					})
+				},
+			)
+		}
+		settingsRows(c, items...)
 	})
 }
 
 func (v *runtimeView) settingsProxy(c *ui.Context) {
 	s := &v.settingsPage
-	v.settingsItem(c, "settings.proxy.host", "settings.proxy.hostDesc", func(c *ui.Context) {
-		ui.TextInput(c.Key("proxy-host"), &s.proxyHost).FillWidth().Label(v.text("settings.proxy.host")).Placeholder("127.0.0.1").Disabled(s.busy)
-	})
-	v.settingsItem(c, "settings.proxy.port", "", func(c *ui.Context) {
-		ui.TextInput(c.Key("proxy-port"), &s.proxyPort).Width(120).Label(v.text("settings.proxy.port")).Placeholder("8080").Disabled(s.busy)
-	})
-	ui.Row(c.Key("proxy-actions")).FillWidth().Gap(8).Children(func() {
-		v.settingsActionButton(c, "settings.proxy.testBtn", "settings.proxy.testBtn").Disabled(s.busy).OnClick(func() {
-			host, port, err := parseProxy(s.proxyHost, s.proxyPort)
-			if err != nil || host == "" {
-				v.setSettingsError(v.text("settings.proxy.error"))
-				return
-			}
-			service := v.services.Business.Settings
-			v.settingsOperation("settings.proxy.testBtn", func(ctx context.Context) (feedbackMessage, error) {
-				return feedbackMessage{key: "settings.proxy.success"}, api.TestProxyContext(ctx, service, host, port)
-			}, nil)
-		})
-		shellButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
-			host, port, err := parseProxy(s.proxyHost, s.proxyPort)
-			if err != nil {
-				v.setSettingsError(v.text("settings.proxy.error"))
-				return
-			}
-			v.updateAppearance(func(settings *store.Settings) { settings.ProxyHost, settings.ProxyPort = host, port })
-			if v.interactions.settingsError == "" {
-				v.setSettingsMessage(feedbackMessage{key: "settings.proxy.saved"})
-			}
-		})
-	})
+	settingsRows(c,
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.proxy.host", "settings.proxy.hostDesc", func(c *ui.Context) {
+				ui.TextInput(c.Key("proxy-host"), &s.proxyHost).FillWidth().Label(v.text("settings.proxy.host")).Placeholder("127.0.0.1").Disabled(s.busy)
+			})
+		},
+		func(c *ui.Context) {
+			v.settingsItem(c, "settings.proxy.port", "", func(c *ui.Context) {
+				ui.TextInput(c.Key("proxy-port"), &s.proxyPort).Width(120).Label(v.text("settings.proxy.port")).Placeholder("8080").Disabled(s.busy)
+			})
+		},
+		func(c *ui.Context) {
+			ui.Row(c.Key("proxy-actions")).FillWidth().Gap(8).Children(func() {
+				v.settingsActionButton(c, "settings.proxy.testBtn", "settings.proxy.testBtn").Disabled(s.busy).OnClick(func() {
+					host, port, err := parseProxy(s.proxyHost, s.proxyPort)
+					if err != nil || host == "" {
+						v.setSettingsError(v.text("settings.proxy.error"))
+						return
+					}
+					service := v.services.Business.Settings
+					v.settingsOperation("settings.proxy.testBtn", func(ctx context.Context) (feedbackMessage, error) {
+						return feedbackMessage{key: "settings.proxy.success"}, api.TestProxyContext(ctx, service, host, port)
+					}, nil)
+				})
+				shellButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
+					host, port, err := parseProxy(s.proxyHost, s.proxyPort)
+					if err != nil {
+						v.setSettingsError(v.text("settings.proxy.error"))
+						return
+					}
+					v.updateAppearance(func(settings *store.Settings) { settings.ProxyHost, settings.ProxyPort = host, port })
+					if v.interactions.settingsError == "" {
+						v.setSettingsMessage(feedbackMessage{key: "settings.proxy.saved"})
+					}
+				})
+			})
+		},
+	)
 }
 
 func parseProxy(host, port string) (string, int, error) {
