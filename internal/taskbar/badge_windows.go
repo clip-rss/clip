@@ -95,7 +95,9 @@ func probeBadgePixelsAt(size int) ([]byte, []byte) {
 	for y := 0; y < size; y++ {
 		for x := 0; x < size; x++ {
 			dx, dy := 2*x-(size-1), 2*y-(size-1)
-			if (dx*dx+dy*dy)*256 <= 144*size*size {
+			// A 14/16 dot: large enough to read at the taskbar's 16 DIP
+			// overlay slot while keeping a one-pixel rim.
+			if (dx*dx+dy*dy)*256 <= 196*size*size {
 				mask[y*stride+x/8] &= ^byte(1 << uint(7-x%8))
 				offset := (y*size + x) * 4
 				pixels[offset], pixels[offset+1], pixels[offset+2], pixels[offset+3] = 40, 40, 230, 255

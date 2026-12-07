@@ -22,6 +22,10 @@ func (v *runtimeView) readerSearchToggle(c *ui.Context) ui.Element {
 	return button
 }
 
+// searchPanelRadius rounds the search popup and everything inside it, so the
+// field, history rows and header actions share the panel's corner radius.
+const searchPanelRadius float32 = 8
+
 // readerSearchPanel draws the search field and, while the query is empty,
 // the recent searches. The input takes focus when the panel is born, so the
 // slash shortcut opens it ready to type.
@@ -33,11 +37,11 @@ func (v *runtimeView) readerSearchPanel(c *ui.Context, anchor ui.Element) {
 		shadow = ui.RGBA(0, 0, 0, 0.4)
 	}
 	panel := ui.PopoverBase(c.Key("reader-search-panel"), anchor, &state.searchOpen, func(panel ui.Element) {
-		panel.Bind(&state.searchPanel).Width(min(360, width-32)).Margin(4, 0, 0).Padding(8).Radius(16).
+		panel.Bind(&state.searchPanel).Width(min(360, width-32)).Margin(4, 0, 0).Padding(8).Radius(searchPanelRadius).
 			Background(c.Theme().Background).Border(1, c.Theme().Border).
 			Shadow(0, 2, 8, 0, shadow).Transition(shellFadeMotion())
 		ui.Box(c.Key("search-field")).FillWidth().Height(32).Children(func() {
-			input := ui.TextInput(c.Key("toolbar-search"), &v.query).FillWidth().Height(32).Padding(4, 32, 4, 32).Radius(20).
+			input := ui.TextInput(c.Key("toolbar-search"), &v.query).FillWidth().Height(32).Padding(4, 32, 4, 32).Radius(searchPanelRadius).
 				Background(c.Theme().Surface).TextColor(c.Theme().Text).
 				Bind(&state.search).AutoFocus().
 				Label(v.text("toolbar.search.placeholder")).Placeholder(v.text("toolbar.search.placeholder")).Tooltip(v.text("toolbar.search.placeholder")).
@@ -128,7 +132,7 @@ func (v *runtimeView) searchHistoryList(c *ui.Context, state *shellInteractions)
 }
 
 func historyButton(c *ui.Context, label string) ui.Element {
-	button := ui.ButtonBase(c).Radius(shellButtonRadius).Background(ui.Transparent).TextColor(c.Theme().TextMuted).
+	button := ui.ButtonBase(c).Radius(searchPanelRadius).Background(ui.Transparent).TextColor(c.Theme().TextMuted).
 		Justify(ui.Start).Transition(shellColorMotion()).Label(label).Tooltip(label)
 	if button.Hovered() {
 		button.Background(c.Theme().SurfaceHover).TextColor(c.Theme().Text)

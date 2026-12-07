@@ -16,6 +16,12 @@ func TestBadgeMaskAndPixels(t *testing.T) {
 	if mask[8*2+1]&128 != 0 || pixels[offset+2] != 230 || pixels[offset+3] != 255 {
 		t.Fatal("center must be opaque red")
 	}
+	// The dot must reach the outer ring, leaving only a one-pixel rim.
+	rim := mask[7*2+0]&(1<<uint(7-1)) != 0
+	offset = (7*16 + 1) * 4
+	if rim || pixels[offset+3] != 255 {
+		t.Fatal("dot must extend to the outer ring")
+	}
 }
 
 func TestBadgeRejectsMissingWindow(t *testing.T) {
