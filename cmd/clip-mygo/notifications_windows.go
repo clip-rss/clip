@@ -9,12 +9,44 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 
 	"git.sr.ht/~jackmordaunt/go-toast/v2"
 	"github.com/clip-rss/clip/internal/nativeactivation"
 	"github.com/egoist/mygo"
 	"golang.org/x/sys/windows/registry"
 )
+
+// go-toast initializes COM (MTA) once, on the thread that performs the first
+// push, and never uninitializes it. Letting that thread return to Go's shared
+// OS-thread pool would leave it permanently MTA; a later taskbar badge call
+// pinned to the same thread then fails with RPC_E_CHANGED_MODE ("无法在设置
+// 线程模式后对其加以更改"). Serializing pushes onto one pinned worker keeps the
+// MTA state out of the pool for the whole process lifetime, and also matches
+// go-toast's assumption that every push runs on its initialized thread.
+type notificationJob struct {
+	notification toast.Notification
+	result       chan error
+}
+
+var (
+	notificationWorkerOnce sync.Once
+	notificationJobs       = make(chan notificationJob)
+)
+
+func pushNotification(n toast.Notification) error {
+	notificationWorkerOnce.Do(func() {
+		go func() {
+			runtime.LockOSThread() // never unlocked: the thread stays MTA
+			for job := range notificationJobs {
+				job.result <- job.notification.Push()
+			}
+		}()
+	})
+	result := make(chan error, 1)
+	notificationJobs <- notificationJob{notification: n, result: result}
+	return <-result
+}
 
 // notificationLaunchCommand builds the URL-protocol command Windows runs when
 // the user activates a notification. Production packages run from the shared
@@ -83,10 +115,8 @@ func (p *nativePlatform) initializeNotifications(profile string, isolated bool) 
 		if !ok {
 			return fmt.Errorf("invalid notification ID: %s", strconv.Quote(o.ID))
 		}
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
 		n := toast.Notification{AppID: identity.AppID, Title: o.Title, Body: o.Body, ActivationType: toast.Protocol, ActivationArguments: identity.URL(id)}
-		return n.Push()
+		return pushNotification(n)
 	}
 	return nil
 }

@@ -11,7 +11,33 @@ import (
 	ole "github.com/go-ole/go-ole"
 )
 
-var badgeUser32 = syscall.NewLazyDLL("user32.dll")
+var (
+	badgeUser32 = syscall.NewLazyDLL("user32.dll")
+	badgeOle32  = syscall.NewLazyDLL("ole32.dll")
+)
+
+const (
+	coinitApartmentThreaded = 0x2
+	sFalse                  = 1
+	rpcEChangedMode         = -2147417850 // 0x80010106 as a signed HRESULT
+)
+
+// initializeCOM prepares the current thread for COM. Go reuses OS threads, and
+// another library may already have initialized one as MTA (go-toast does), so a
+// plain CoInitializeEx(STA) can fail with RPC_E_CHANGED_MODE. The shell's
+// taskbar object works from either apartment, so reuse a foreign apartment
+// instead of surfacing that as an error.
+func initializeCOM() (release func(), err error) {
+	hr, _, _ := badgeOle32.NewProc("CoInitializeEx").Call(0, uintptr(coinitApartmentThreaded))
+	switch int32(hr) {
+	case 0, sFalse:
+		return ole.CoUninitialize, nil
+	case rpcEChangedMode:
+		return func() {}, nil
+	default:
+		return nil, fmt.Errorf("CoInitializeEx: 0x%x", uint32(hr))
+	}
+}
 
 // Every call owns its COM apartment and icon; the shell copies the icon.
 // A dedicated goroutine avoids inheriting the GUI thread's apartment mode.
@@ -29,10 +55,11 @@ func setBadgeOnThread(hwnd uintptr, show bool) error {
 	if hwnd == 0 {
 		return fmt.Errorf("window has no HWND")
 	}
-	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
+	releaseCOM, err := initializeCOM()
+	if err != nil {
 		return err
 	}
-	defer ole.CoUninitialize()
+	defer releaseCOM()
 	clsid := ole.NewGUID("{56FDF344-FD6D-11D0-958A-006097C9A090}")
 	iid := ole.NewGUID("{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}")
 	taskbar, err := ole.CreateInstance(clsid, iid)

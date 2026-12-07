@@ -2,7 +2,12 @@
 
 package taskbar
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+
+	ole "github.com/go-ole/go-ole"
+)
 
 func TestBadgeMaskAndPixels(t *testing.T) {
 	mask, pixels := probeBadgePixels()
@@ -28,6 +33,26 @@ func TestBadgeRejectsMissingWindow(t *testing.T) {
 	if err := Set(0, true); err == nil {
 		t.Fatal("missing HWND accepted")
 	}
+}
+
+// A thread that another component already initialized as MTA must be reusable
+// instead of failing with RPC_E_CHANGED_MODE.
+func TestBadgeReusesForeignApartment(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	hr, _, _ := badgeOle32.NewProc("CoInitializeEx").Call(0, 0) // COINIT_MULTITHREADED
+	code := int32(hr)
+	if code < 0 && code != rpcEChangedMode {
+		t.Skipf("CoInitializeEx(MTA): 0x%x", uint32(hr))
+	}
+	if code >= 0 {
+		defer ole.CoUninitialize()
+	}
+	release, err := initializeCOM()
+	if err != nil {
+		t.Fatalf("initializeCOM on foreign apartment: %v", err)
+	}
+	release()
 }
 
 func TestBadgeDPIAndMaskAlignment(t *testing.T) {
