@@ -10,8 +10,52 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/internal/store"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
+
+func TestChildWindowOptionsUseCompactTitleBar(t *testing.T) {
+	for _, titleKey := range []string{"toolbar.settings", "settings.fonts.title", "settings.fonts.preview", "native.updateTitle", "native.remoteOPMLTitle"} {
+		t.Run(titleKey, func(t *testing.T) {
+			options := childWindowOptions(titleKey)
+			if options.TitleBarStyle != mygo.TitleBarHidden || options.TitleBarHeight != 0 {
+				t.Fatalf("title bar = %q with height override %d, want %q with no override", options.TitleBarStyle, options.TitleBarHeight, mygo.TitleBarHidden)
+			}
+		})
+	}
+}
+
+func TestChildWindowTitleBarFollowsNativeHeight(t *testing.T) {
+	const width = 600
+	for _, test := range []struct {
+		name   string
+		bar    ui.TitleBar
+		height float32
+	}{
+		{name: "left controls", bar: ui.TitleBar{Height: 28, Left: 72, Bottom: 22}, height: 28},
+		{name: "right controls", bar: ui.TitleBar{Height: 32, Right: 138, Bottom: 32}, height: 32},
+		{name: "taller desktop header", bar: ui.TitleBar{Height: 40, Right: 92, Bottom: 40}, height: 40},
+		{name: "no native metrics", height: 32},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tt := ui.NewTester(func(c *ui.Context) {
+				ui.Column(c).Fill().Children(func() {
+					childWindowTitleBar(c, "Window title")
+					ui.Text(c, "Window content")
+				})
+			}, width, 400)
+			tt.SetTitleBar(test.bar)
+			body, found := tt.Find("Window content")
+			if !found || body.Y != test.height {
+				t.Fatalf("content starts at %v, want %v (found=%t)", body.Y, test.height, found)
+			}
+			title, found := tt.Find("Window title")
+			if !found || title.X < test.bar.Left || title.X+title.W > width-test.bar.Right || title.Y < 0 || title.Y+title.H > body.Y {
+				t.Fatalf("title does not fit between the window controls: %+v (found=%t)", title, found)
+			}
+		})
+	}
+}
 
 func TestSettingsAndFontEntryRouteToNativeChildren(t *testing.T) {
 	v := &runtimeView{settings: store.DefaultSettings()}

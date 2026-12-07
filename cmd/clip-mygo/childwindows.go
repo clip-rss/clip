@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"log"
 	"sync"
 
@@ -76,6 +77,34 @@ func (w *childWindows) closeRemoteOPML() {
 	}
 }
 
+func childWindowOptions(titleKey string) mygo.WindowOptions {
+	options := mygo.WindowOptions{
+		Width: 680, Height: 600, MinWidth: 520, MinHeight: 420,
+		TitleBarStyle: mygo.TitleBarHidden, Vibrancy: mygo.VibrancySidebar,
+	}
+	switch titleKey {
+	case "toolbar.settings":
+		options.Width, options.Height = 820, 600
+		options.MinWidth, options.MaxWidth = 820, 820
+		options.MinHeight, options.MaxHeight = 600, 600
+		options.DisableResize, options.DisableMinimize, options.DisableMaximize = true, true, true
+		options.DisableFullScreen = true
+	case "native.remoteOPMLTitle":
+		options.Width, options.Height = 600, 380
+		options.MinHeight = 320
+		options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true
+	case "native.updateTitle":
+		options.Width, options.Height = 620, 460
+		options.MinWidth, options.MaxWidth = options.Width, options.Width
+		options.MinHeight, options.MaxHeight = options.Height, options.Height
+		options.DisableResize, options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true, true
+		options.Modal = true
+	case "settings.fonts.title", "settings.fonts.preview":
+		options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true
+	}
+	return options
+}
+
 func (w *childWindows) open(slot **mygo.Window, titleKey string, content func(*ui.Context)) {
 	if *slot != nil && !(*slot).IsDestroyed() {
 		(*slot).Restore()
@@ -94,52 +123,22 @@ func (w *childWindows) open(slot **mygo.Window, titleKey string, content func(*u
 		parent = w.fonts
 	}
 	initialTheme := w.view.shellTheme(w.view.settings.Theme, mygo.Theme.IsDark())
-	options := mygo.WindowOptions{
-		Title: w.view.text(titleKey), Parent: parent,
-		Width: 680, Height: 600, MinWidth: 520, MinHeight: 420,
-		TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: int(shellToolbarHeight), Vibrancy: mygo.VibrancySidebar,
-		BackgroundColor: colorHex(initialTheme.Background),
-		Content: ui.View(func(c *ui.Context) {
-			built.Do(func() { log.Printf("native child view built: %s", titleKey) })
-			theme := w.view.shellTheme(w.view.settings.Theme, mygo.Theme.IsDark())
-			w.view.applyWindowPreferences(c, &theme)
-			ui.Column(c).Fill().TabStop(false).Background(theme.Background).Children(func() {
-				bar := c.TitleBar()
-				ui.Row(c).FillWidth().Height(max(48, bar.Height)).Shrink(0).
-					Padding(8, bar.Right+12, 8, bar.Left+16).AlignItems(ui.Center).
-					Background(theme.Surface).DragWindow().Children(func() {
-					ui.Text(c, w.view.text(titleKey)).Grow(1).FontSize(16).FontWeight(600).SingleLine()
-				})
-				childWindowContent(c, titleKey, content)
-			})
-			if titleKey == "settings.fonts.title" {
-				w.view.renderFontFeedback(c)
-			}
-			c.OnWindowShortcut(0, ui.KeyEscape, func() { child.Close() })
-		}),
-	}
-	if titleKey == "toolbar.settings" {
-		options.Width, options.Height = 820, 600
-		options.MinWidth, options.MaxWidth = 820, 820
-		options.MinHeight, options.MaxHeight = 600, 600
-		options.DisableResize, options.DisableMinimize, options.DisableMaximize = true, true, true
-		options.DisableFullScreen = true
-	}
-	if titleKey == "native.remoteOPMLTitle" {
-		options.Width, options.Height = 600, 380
-		options.MinHeight = 320
-		options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true
-	}
-	if titleKey == "native.updateTitle" {
-		options.Width, options.Height = 620, 460
-		options.MinWidth, options.MaxWidth = options.Width, options.Width
-		options.MinHeight, options.MaxHeight = options.Height, options.Height
-		options.DisableResize, options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true, true
-		options.Modal = true
-	}
-	if titleKey == "settings.fonts.title" || titleKey == "settings.fonts.preview" {
-		options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true
-	}
+	options := childWindowOptions(titleKey)
+	options.Title, options.Parent = w.view.text(titleKey), parent
+	options.BackgroundColor = colorHex(initialTheme.Background)
+	options.Content = ui.View(func(c *ui.Context) {
+		built.Do(func() { log.Printf("native child view built: %s", titleKey) })
+		theme := w.view.shellTheme(w.view.settings.Theme, mygo.Theme.IsDark())
+		w.view.applyWindowPreferences(c, &theme)
+		ui.Column(c).Fill().TabStop(false).Background(theme.Background).Children(func() {
+			childWindowTitleBar(c, w.view.text(titleKey))
+			childWindowContent(c, titleKey, content)
+		})
+		if titleKey == "settings.fonts.title" {
+			w.view.renderFontFeedback(c)
+		}
+		c.OnWindowShortcut(0, ui.KeyEscape, func() { child.Close() })
+	})
 	child = mygo.NewWindow(options)
 	*slot = child
 	child.OnClosed(func() {
@@ -194,6 +193,16 @@ func (w *childWindows) close() {
 			child.Destroy()
 		}
 	}
+}
+
+func childWindowTitleBar(c *ui.Context, title string) {
+	bar := c.TitleBar()
+	height := cmp.Or(max(bar.Height, bar.Bottom), 32)
+	ui.Row(c).FillWidth().MinHeight(height).Shrink(0).
+		Padding(0, bar.Right+12, 0, bar.Left+16).AlignItems(ui.Center).
+		Background(c.Theme().Surface).DragWindow().Children(func() {
+		ui.Text(c, title).Grow(1).FontSize(16).FontWeight(600).SingleLine()
+	})
 }
 
 // These pages own their layout, including any scrolling body.
