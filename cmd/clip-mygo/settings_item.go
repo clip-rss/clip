@@ -5,6 +5,17 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// settingsRows lays out setting items with a thin divider between each, matching
+// the retained settings rows.
+func settingsRows(c *ui.Context, items ...func(*ui.Context)) {
+	for i, item := range items {
+		if i > 0 {
+			ui.Divider(c)
+		}
+		item(c)
+	}
+}
+
 // settingsItem keeps the label and control together, with optional help text.
 func (v *runtimeView) settingsItem(c *ui.Context, key, description string, control func(*ui.Context)) {
 	ui.Column(c.Key(key)).FillWidth().Gap(6).Children(func() {
