@@ -1,11 +1,20 @@
 package runtime
 
-import "context"
+import (
+	"context"
+
+	"github.com/clip-rss/clip/internal/store"
+)
 
 // BadgeSink applies the stored unread-badge preference using platform-native
 // semantics (Dock count on macOS, taskbar dot on Windows).
 type BadgeSink interface {
-	SetUnread(context.Context, int, bool) error
+	SetUnread(context.Context, BadgeUpdate) error
+}
+
+type BadgeUpdate struct {
+	Count                int
+	NotificationsEnabled bool
 }
 
 func (s *Services) SyncBadge(ctx context.Context) error {
@@ -21,13 +30,15 @@ func (s *Services) SyncBadge(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	feeds, err := s.Store.ListFeedsWithUnread()
-	if err != nil {
-		return err
+	update := BadgeUpdate{NotificationsEnabled: settings.NotificationMode != store.NotifyOff}
+	if settings.ShowUnreadBadge {
+		feeds, err := s.Store.ListFeedsWithUnread()
+		if err != nil {
+			return err
+		}
+		for _, feed := range feeds {
+			update.Count += feed.UnreadCount
+		}
 	}
-	count := 0
-	for _, feed := range feeds {
-		count += feed.UnreadCount
-	}
-	return s.badge.SetUnread(request, count, settings.ShowUnreadBadge)
+	return s.badge.SetUnread(request, update)
 }

@@ -10,13 +10,12 @@ import (
 )
 
 type recordedBadge struct {
-	count   int
-	enabled bool
-	err     error
+	update BadgeUpdate
+	err    error
 }
 
-func (b *recordedBadge) SetUnread(_ context.Context, count int, enabled bool) error {
-	b.count, b.enabled = count, enabled
+func (b *recordedBadge) SetUnread(_ context.Context, update BadgeUpdate) error {
+	b.update = update
 	return b.err
 }
 
@@ -38,8 +37,33 @@ func TestSyncBadgeUsesStoredUnreadAndPreference(t *testing.T) {
 	if err := s.SyncBadge(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if badge.count != 1 || !badge.enabled {
+	if badge.update != (BadgeUpdate{Count: 1, NotificationsEnabled: true}) {
 		t.Fatalf("badge = %+v", badge)
+	}
+	settings, err := s.Store.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.ShowUnreadBadge = false
+	settings.NotificationMode = store.NotifyOff
+	if err := s.Store.UpdateSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SyncBadge(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if badge.update != (BadgeUpdate{}) {
+		t.Fatalf("badge ignored stored preferences: %+v", badge.update)
+	}
+	settings.ShowUnreadBadge = true
+	if err := s.Store.UpdateSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SyncBadge(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if badge.update != (BadgeUpdate{Count: 1}) {
+		t.Fatalf("badge was suppressed with notifications off: %+v", badge.update)
 	}
 	if err := s.Store.MarkItemAsRead(item.ID); err != nil {
 		t.Fatal(err)
@@ -47,22 +71,8 @@ func TestSyncBadgeUsesStoredUnreadAndPreference(t *testing.T) {
 	if err := s.SyncBadge(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if badge.count != 0 {
+	if badge.update.Count != 0 {
 		t.Fatal("badge retained old unread count")
-	}
-	settings, err := s.Store.GetSettings()
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.ShowUnreadBadge = false
-	if err := s.Store.UpdateSettings(settings); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SyncBadge(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if badge.enabled {
-		t.Fatal("badge ignored stored preference")
 	}
 	want := errors.New("platform badge error")
 	badge.err = want

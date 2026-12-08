@@ -73,6 +73,10 @@ CLIP_MYGO_DEV_DATA_DIR=.plan/mygo-dev go tool mygo dev
 > Dev builds require an isolated data directory; they never touch the real
 > user data directory (`%AppData%/clip` on Windows).
 
+On macOS 13 and later, the system may ask for permission when Clip first needs
+to show an unread Dock badge. `Clip Dev` has separate notification settings
+from `Clip`; manage its badge in System Settings → Notifications.
+
 ### 4. Build & Package
 
 ```bash

@@ -13,6 +13,7 @@ type nativePlatform struct {
 	ctx    context.Context
 	window *mygo.Window
 	emit   func(string, any)
+	badge  platformBadge
 	// Injectable native operations let adapter contracts be tested without
 	// opening dialogs or sending desktop notifications.
 	save     func(mygo.SaveDialogOptions) (string, error)

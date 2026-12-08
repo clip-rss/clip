@@ -72,6 +72,8 @@ CLIP_MYGO_DEV_DATA_DIR=.plan/mygo-dev go tool mygo dev
 
 > 开发构建必须使用隔离数据目录，不会触碰真实用户数据目录（Windows 上为 `%AppData%/clip`）。
 
+在 macOS 13 及以上版本，首次需要显示未读角标时，系统可能请求授权。`Clip Dev` 与正式版 `Clip` 的通知权限独立，可以在「系统设置 → 通知」中分别管理图标标记。
+
 ### 4. 编译与打包
 
 ```bash

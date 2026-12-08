@@ -5,10 +5,13 @@ package main
 import (
 	"context"
 
+	clipruntime "github.com/clip-rss/clip/internal/runtime"
 	"github.com/clip-rss/clip/internal/taskbar"
 )
 
-func (p *nativePlatform) SetUnread(ctx context.Context, count int, enabled bool) error {
+type platformBadge struct{}
+
+func (p *nativePlatform) SetUnread(ctx context.Context, update clipruntime.BadgeUpdate) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -17,5 +20,5 @@ func (p *nativePlatform) SetUnread(ctx context.Context, count int, enabled bool)
 		// synchronizes again once the window is attached; this is not a failure.
 		return nil
 	}
-	return taskbar.Set(p.window.NativeHandle(), enabled && count > 0)
+	return taskbar.Set(p.window.NativeHandle(), update.Count > 0)
 }
