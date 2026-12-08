@@ -80,10 +80,9 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 	settingsRows(c,
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.backup.opml.retention", "settings.backup.opml.retentionDesc", func(c *ui.Context) {
-				ui.Row(c).Width(100).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-					ui.Text(c, strconv.Itoa(int(s.retention))).Width(32).SingleLine()
-					ui.Stepper(c.Key("retention"), &s.retention, 1, 100, 1).Label(v.text("settings.backup.opml.retention")).Disabled(s.busy)
-				})
+				shellNumberStepper(c, "retention", &s.retention, 1, 100,
+					v.text("settings.backup.opml.retention"),
+					v.text("native.decrease"), v.text("native.increase"), s.busy, nil)
 			})
 		},
 		func(c *ui.Context) {

@@ -2,6 +2,8 @@
   "mygo.divider": "调整分栏宽度",
   "native": {
     "menuHelp": "帮助",
+    "decrease": "减少",
+    "increase": "增加",
     "updateTitle": "软件更新",
     "downloadUpdate": "下载更新",
     "openInstaller": "打开安装程序",

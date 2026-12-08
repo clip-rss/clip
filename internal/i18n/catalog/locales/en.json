@@ -2,6 +2,8 @@
   "mygo.divider": "Resize panes",
   "native": {
     "menuHelp": "Help",
+    "decrease": "Decrease",
+    "increase": "Increase",
     "updateTitle": "Software Update",
     "downloadUpdate": "Download Update",
     "openInstaller": "Open Installer",

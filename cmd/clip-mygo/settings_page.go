@@ -324,9 +324,9 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 		items = append(items,
 			func(c *ui.Context) {
 				v.settingsItem(c, "reader.settings.fontSize", "", func(c *ui.Context) {
-					ui.Row(c).Width(120).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-						ui.Text(c, strconv.Itoa(int(number))).Width(32).SingleLine()
-						ui.Stepper(c.Key("size"), &number, 10, 32, 1).Label(v.text("reader.settings.fontSize")).OnChange(func() {
+					shellNumberStepper(c, "size", &number, 10, 32,
+						v.text("reader.settings.fontSize"),
+						v.text("native.decrease"), v.text("native.increase"), false, func() {
 							v.updateAppearance(func(s *store.Settings) {
 								if focus {
 									s.FocusFontSize = int(number)
@@ -336,7 +336,6 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 							})
 							v.readerReflow = true
 						})
-					})
 				})
 			},
 			func(c *ui.Context) {

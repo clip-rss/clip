@@ -24,7 +24,7 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if tt.HasText(v.text("reader.background.sepia")) {
 		t.Fatal("removed background is still offered in reading popover")
 	}
-	if err := tt.Click(v.text("reader.settings.fontSize") + " +"); err != nil {
+	if err := tt.Click(v.text("native.increase")); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click(v.text("reader.settings.chooseFont")); err != nil {
@@ -57,7 +57,7 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if tt.HasText(v.text("reader.background.sepia")) {
 		t.Fatal("removed background is still offered in focus popover")
 	}
-	if err := tt.Click(v.text("reader.settings.fontSize") + " +"); err != nil {
+	if err := tt.Click(v.text("native.increase")); err != nil {
 		t.Fatal(err)
 	}
 	if selected, ok := tt.AccessByRole(ui.RoleRadio, v.text("reader.width.wide")); !ok || !selected.Checked {

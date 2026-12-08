@@ -46,6 +46,57 @@ func TestIntegerFieldValidatesDraftAndStepsAtBounds(t *testing.T) {
 	}
 }
 
+func TestNumberStepperClampsButtonsAndAcceptsTypedValue(t *testing.T) {
+	value, changes := 7.0, 0
+	tt := ui.NewTester(func(c *ui.Context) {
+		shellNumberStepper(c, "retention", &value, 1, 100, "Versions", "Decrease", "Increase", false, func() { changes++ })
+	}, 200, 60)
+	for _, test := range []struct {
+		button string
+		want   float64
+	}{{"Increase", 8}, {"Increase", 9}, {"Decrease", 8}} {
+		if err := tt.Click(test.button); err != nil {
+			t.Fatal(err)
+		}
+		if value != test.want {
+			t.Fatalf("%s left value=%g, want %g", test.button, value, test.want)
+		}
+	}
+	if changes != 3 {
+		t.Fatalf("button steps reported %d changes, want 3", changes)
+	}
+	if err := tt.Click("Versions"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("42")
+	if value != 42 {
+		t.Fatalf("typed value=%g, want 42", value)
+	}
+	if changes < 4 {
+		t.Fatal("typed value did not report a change")
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("101")
+	if value != 42 {
+		t.Fatalf("out-of-range draft changed value=%g", value)
+	}
+	value = 1
+	if err := tt.Click("Decrease"); err != nil {
+		t.Fatal(err)
+	}
+	if value != 1 {
+		t.Fatalf("decrease crossed lower bound: %g", value)
+	}
+	value = 100
+	if err := tt.Click("Increase"); err != nil {
+		t.Fatal(err)
+	}
+	if value != 100 {
+		t.Fatalf("increase crossed upper bound: %g", value)
+	}
+}
+
 func TestEditFeedInvalidNumericDraftCannotSubmit(t *testing.T) {
 	v, _ := actionFixture(t)
 	v.editTree("editFeed", v.feeds[0].ID, 0)

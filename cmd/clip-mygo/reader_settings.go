@@ -2,7 +2,6 @@ package main
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/clip-rss/clip/internal/store"
 	"github.com/egoist/mygo/ui"
@@ -14,27 +13,20 @@ func (v *runtimeView) readerSettingsPopover(c *ui.Context, anchor ui.Element) {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
 			ui.Text(c, v.text("reader.settings.title")).FontSize(14).FontWeight(600)
 			size, line, _, _ := v.readerTypography()
+			number := float64(size)
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 				ui.Text(c, v.text("reader.settings.fontSize")).Grow(1)
-				shellButton(c, "−").Size(32, 32).Padding(0).Label(v.text("reader.settings.fontSize") + " −").Disabled(size <= 10).OnClick(func() {
-					v.changeReaderSettings(func(s *store.Settings) {
-						if v.interactions.focusMode {
-							s.FocusFontSize = int(size) - 1
-						} else {
-							s.ReaderFontSize = int(size) - 1
-						}
+				shellNumberStepper(c, "reader-font-size", &number, 10, 32,
+					v.text("reader.settings.fontSize"),
+					v.text("native.decrease"), v.text("native.increase"), false, func() {
+						v.changeReaderSettings(func(s *store.Settings) {
+							if v.interactions.focusMode {
+								s.FocusFontSize = int(number)
+							} else {
+								s.ReaderFontSize = int(number)
+							}
+						})
 					})
-				})
-				ui.Text(c, strconv.Itoa(int(size))).Width(26).TextAlign(ui.Center)
-				shellButton(c, "+").Size(32, 32).Padding(0).Label(v.text("reader.settings.fontSize") + " +").Disabled(size >= 32).OnClick(func() {
-					v.changeReaderSettings(func(s *store.Settings) {
-						if v.interactions.focusMode {
-							s.FocusFontSize = int(size) + 1
-						} else {
-							s.ReaderFontSize = int(size) + 1
-						}
-					})
-				})
 			})
 			ui.Text(c, v.text("reader.settings.font"))
 			v.readerFontMenu(c.Key("font-menu"))
