@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/gif"
 	"image/png"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -61,13 +62,15 @@ func TestReaderImagesKeepIntrinsicSizeAndShrinkProportionally(t *testing.T) {
 					image: ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, fixture.width, fixture.height))),
 					width: float32(fixture.width), height: float32(fixture.height),
 				}
-				tt := ui.NewTester(v.readerPane, viewportWidth, 800)
+				// Tall enough that the image is not clipped: v0.11 reports the
+				// visible box of an element, cut by the reader's scroll container.
+				tt := ui.NewTester(v.readerPane, viewportWidth, 1200)
 				picture, ok := tt.AccessByRole(ui.RoleButton, "Sized image")
 				index := 0
 				if viewportWidth == 800 {
 					index = 1
 				}
-				if !ok || picture.Bounds.W != fixture.wantW[index] || picture.Bounds.H != fixture.wantH[index] {
+				if !ok || math.Abs(float64(picture.Bounds.W-fixture.wantW[index])) > 0.01 || math.Abs(float64(picture.Bounds.H-fixture.wantH[index])) > 0.01 {
 					t.Fatalf("image enlarged or lost aspect ratio: %+v, want %vx%v", picture.Bounds, fixture.wantW[index], fixture.wantH[index])
 				}
 				if err := tt.Click("Sized image"); err != nil || !v.lightboxOpen {

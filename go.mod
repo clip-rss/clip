@@ -6,7 +6,7 @@ require (
 	codeberg.org/readeck/go-readability/v2 v2.1.2
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
 	github.com/Microsoft/go-winio v0.6.2
-	github.com/egoist/mygo v0.9.2
+	github.com/egoist/mygo v0.11.1
 	github.com/gen2brain/avif v0.6.0
 	github.com/go-ole/go-ole v1.3.0
 	github.com/gofrs/flock v0.12.1

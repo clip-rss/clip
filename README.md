@@ -6,7 +6,7 @@
 
 **A simple, cross-platform RSS reader** — for macOS / Windows, built for fast browsing and distraction-free reading.
 
-<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.27.3-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/mygo-v0.9.2-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/SQLite-1.52%20%28modernc%29-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/UI-Go%20native-00ADD8.svg">
+<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.27.3-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/mygo-v0.11.1-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/SQLite-1.52%20%28modernc%29-blue.svg"> <img alt="Static Badge" src="https://img.shields.io/badge/UI-Go%20native-00ADD8.svg">
 
 [简体中文](README.zh.md) | [繁體中文](README.zh-TW.md) | English
 
@@ -43,7 +43,7 @@ The UI is fully native Go; no Node, pnpm or webview toolchain is required.
 | Dependency | Version | Install |
 |:-----------|:--------|:--------|
 | Go | 1.27.3 | https://go.dev/dl/ (also declared in `go.mod`) |
-| mygo CLI | v0.9.2 | pinned via the `tool` directive in `go.mod` |
+| mygo CLI | v0.11.1 | pinned via the `tool` directive in `go.mod` |
 
 Platform-specific requirements:
 

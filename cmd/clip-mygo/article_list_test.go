@@ -130,7 +130,11 @@ func TestArticleListProgressiveBlurTracksScrollAndPreservesToolbar(t *testing.T)
 			if current, ok := tt.AccessByRole(ui.RoleMenuButton, filterLabel); !ok || current.Bounds != filter.Bounds {
 				t.Fatalf("filter moved on scroll: before=%+v after=%+v", filter.Bounds, current.Bounds)
 			}
-			if current, ok := tt.AccessByRole(ui.RoleButton, view.items[0].Title); ok && current.Bounds.Y >= first.Bounds.Y {
+			// v0.11 reports an element's visible box, clipped by its scroll
+			// container: a row scrolled out of view keeps its old Y with a zero
+			// height. Only an unchanged visible row means the list did not
+			// scroll.
+			if current, ok := tt.AccessByRole(ui.RoleButton, view.items[0].Title); ok && current.Bounds.H > 0 && current.Bounds.Y >= first.Bounds.Y {
 				t.Fatal("article list did not scroll")
 			}
 			after := tt.Image()
