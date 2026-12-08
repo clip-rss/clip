@@ -8,7 +8,7 @@ import (
 
 // MyGo clamps the radius to half the shorter side: square buttons become
 // circles and text buttons become capsules, including after resizing.
-const shellButtonRadius float32 = 9999
+const shellButtonRadius float32 = 25
 
 func shellButton(c *ui.Context, label string) ui.Element {
 	return ui.Button(c, label).Radius(shellButtonRadius)

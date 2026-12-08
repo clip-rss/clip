@@ -257,7 +257,7 @@ func (v *runtimeView) categorySelect(c *ui.Context, selected *int64, categories 
 		}
 	}
 	selectCategory := ui.SelectBase(c.Key("feed-category"), selected)
-	selectCategory.Trigger.FillWidth().Height(40).Padding(6, 12).Radius(shellButtonRadius).Background(c.Theme().SurfaceHover).TextColor(c.Theme().Text).Justify(ui.Start).Gap(8).Border(1, c.Theme().Border).Disabled(disabled).Label(v.text(labelKey)).Children(func() {
+	selectCategory.Trigger.FillWidth().Height(40).Padding(6, 12).Radius(8).Background(c.Theme().SurfaceHover).TextColor(c.Theme().Text).Justify(ui.Start).Gap(8).Border(1, c.Theme().Border).Disabled(disabled).Label(v.text(labelKey)).Children(func() {
 		ui.Text(c, label).Grow(1).MinWidth(0).SingleLine().Tooltip(label)
 		ui.Icon(c, chevronDownIcon).Width(16).Height(16)
 	})

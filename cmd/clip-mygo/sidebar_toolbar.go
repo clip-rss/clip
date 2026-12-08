@@ -88,11 +88,11 @@ func (v *runtimeView) sidebarToolbar(c *ui.Context) ui.Element {
 		options := v.toolbarIconButton(c.Key("feed-tree-add"), plusIcon, diameter).
 			Material(v.tintedButtonMaterial(c.Theme().Accent)).TextColor(c.Theme().AccentText).
 			Bind(&v.interactions.addTrigger).Label(v.text("sidebar.addMenu")).Tooltip(v.text("sidebar.addMenu")).Menu(func(m *ui.Menu) {
-			if m.Item(v.text("sidebar.contextMenu.newFolder")).Chosen() {
-				v.editTree("new", 0, 0)
-			}
 			if m.Item(v.text("sidebar.contextMenu.addFeed")).Chosen() {
 				v.openAddFeed()
+			}
+			if m.Item(v.text("sidebar.contextMenu.newFolder")).Chosen() {
+				v.editTree("new", 0, 0)
 			}
 		})
 		if !v.treeEdit.open && v.treeEdit.restoreFocus && v.treeEdit.kind == "new" {

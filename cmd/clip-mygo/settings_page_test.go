@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -471,6 +472,75 @@ func TestSettingsSegmentsTrackFitsContentAfterResize(t *testing.T) {
 				tt.Frame()
 			}
 		})
+	}
+}
+
+func TestNotificationHelpOpensOnHoverAndDismissesWithEscape(t *testing.T) {
+	restore := notificationHelpOS
+	notificationHelpOS = "darwin"
+	t.Cleanup(func() { notificationHelpOS = restore })
+	v, _ := actionFixture(t)
+	v.settings.Language, v.settingsPage.tab = "en", "notification"
+	helpText := v.text("settings.notification.help")
+	tt := ui.NewTester(v.nativeSettingsFields, 640, 600)
+	help, ok := tt.AccessByRole(ui.RoleImage, v.text("native.menuHelp"))
+	if !ok {
+		t.Fatal("notification help icon missing")
+	}
+	popup := func() bool {
+		_, ok := tt.AccessByRole(ui.RolePopup, "")
+		return ok
+	}
+	if popup() || tt.HasText(helpText) {
+		t.Fatal("help popover is visible before hovering")
+	}
+	center := func() {
+		tt.Move(help.Bounds.X+help.Bounds.W/2, help.Bounds.Y+help.Bounds.H/2)
+		tt.Frame()
+	}
+	center()
+	if !popup() || !v.settingsPage.noticeHelpOpen {
+		t.Fatal("hovering the help icon did not show the popover")
+	}
+	if !tt.HasText(helpText) {
+		t.Fatal("help popover does not show the help text")
+	}
+	info, ok := tt.Access(helpText)
+	if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+		t.Fatal("help text is not visible")
+	}
+	tt.Press(info.Bounds.X+2, info.Bounds.Y+4)
+	tt.Move(info.Bounds.X+info.Bounds.W-2, info.Bounds.Y+info.Bounds.H-4)
+	tt.Release(info.Bounds.X+info.Bounds.W-2, info.Bounds.Y+info.Bounds.H-4)
+	tt.Key(ui.Cmd, ui.KeyC)
+	if copied := tt.Clipboard(); !strings.Contains(copied, "codesign --force --deep --sign - /Applications/Clip.app") {
+		t.Fatalf("help text is not selectable or copyable: %q", copied)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if popup() || v.settingsPage.noticeHelpOpen {
+		t.Fatal("Escape did not dismiss the help popover")
+	}
+	tt.Move(0, 599)
+	tt.Frame()
+	if v.settingsPage.noticeHelpDismissed {
+		t.Fatal("leaving the icon did not clear the help dismissal")
+	}
+	center()
+	if !popup() {
+		t.Fatal("help popover did not return after the pointer left and came back")
+	}
+}
+
+func TestNotificationHelpHiddenOutsideMacOS(t *testing.T) {
+	restore := notificationHelpOS
+	notificationHelpOS = "windows"
+	t.Cleanup(func() { notificationHelpOS = restore })
+	v, _ := actionFixture(t)
+	v.settings.Language, v.settingsPage.tab = "en", "notification"
+	tt := ui.NewTester(v.nativeSettingsFields, 640, 600)
+	if _, ok := tt.AccessByRole(ui.RoleImage, v.text("native.menuHelp")); ok {
+		t.Fatal("notification help icon shown outside macOS")
 	}
 }
 

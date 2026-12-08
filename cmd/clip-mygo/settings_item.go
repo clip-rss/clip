@@ -18,9 +18,23 @@ func settingsRows(c *ui.Context, items ...func(*ui.Context)) {
 
 // settingsItem keeps the label and control together, with optional help text.
 func (v *runtimeView) settingsItem(c *ui.Context, key, description string, control func(*ui.Context)) {
+	v.settingsItemExtra(c, key, description, nil, control)
+}
+
+// settingsItemExtra is settingsItem with extra drawn directly after the label,
+// such as a help icon; the label then takes its natural width so extra follows
+// the words instead of the right edge of the label area.
+func (v *runtimeView) settingsItemExtra(c *ui.Context, key, description string, extra func(*ui.Context), control func(*ui.Context)) {
 	ui.Column(c.Key(key)).FillWidth().Gap(6).Children(func() {
 		ui.Row(c.Key("row")).FillWidth().Gap(16).AlignItems(ui.Center).Children(func() {
-			ui.Text(c.Key("label"), v.text(key)).FontWeight(500).Grow(1).MinWidth(0).Wrap()
+			if extra == nil {
+				ui.Text(c.Key("label"), v.text(key)).FontWeight(500).Grow(1).MinWidth(0).Wrap()
+			} else {
+				ui.Row(c.Key("label-row")).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Text(c.Key("label"), v.text(key)).FontWeight(500).MinWidth(0).Shrink(1).Wrap()
+					extra(c)
+				})
+			}
 			ui.Row(c.Key("controls")).Width(240).MinWidth(120).Shrink(1).Gap(8).Justify(ui.End).AlignItems(ui.Center).Children(func() { control(c) })
 		})
 		if description != "" {
@@ -29,7 +43,37 @@ func (v *runtimeView) settingsItem(c *ui.Context, key, description string, contr
 	})
 }
 
+// settingsHelp draws a help icon and its popover. The popover shows while the
+// pointer rests on the icon or the panel; an Escape dismissal holds until the
+// pointer leaves the icon.
+func (v *runtimeView) settingsHelp(c *ui.Context, open, dismissed *bool, text string) {
+	icon := ui.Icon(c.Key("help"), questionMarkIcon).Width(15).Height(15).Shrink(0).TextColor(c.Theme().TextMuted).Label(v.text("native.menuHelp"))
+	hovered := icon.Hovered()
+	if !hovered {
+		*dismissed = false
+	}
+	wasOpen := *open
+	panel := ui.PopoverBase(c.Key("help-popover"), icon, open, func(panel ui.Element) {
+		panel.Width(280).Padding(8, 10).Radius(8).Background(c.Theme().Background).Border(1, c.Theme().Border).Selectable()
+		ui.Text(c, text).FontSize(12).LineHeight(1.5).Wrap().TextColor(c.Theme().Text)
+	})
+	if panel.Dismissed() {
+		*dismissed = true
+	}
+	// Keep the panel while the pointer moves from the icon onto it.
+	*open = !*dismissed && (hovered || panel.Hovered())
+	if *open != wasOpen {
+		c.Invalidate()
+	}
+}
+
 func (v *runtimeView) settingsChoice(c *ui.Context, key, description, value string, values []string, prefix string, change func(string)) {
+	v.settingsChoiceExtra(c, key, description, value, values, prefix, nil, change)
+}
+
+// settingsChoiceExtra is settingsChoice with extra drawn after its label, as
+// settingsItemExtra does.
+func (v *runtimeView) settingsChoiceExtra(c *ui.Context, key, description, value string, values []string, prefix string, extra func(*ui.Context), change func(string)) {
 	labels := make([]string, len(values))
 	selected := value
 	for i, item := range values {
@@ -53,7 +97,7 @@ func (v *runtimeView) settingsChoice(c *ui.Context, key, description, value stri
 			selected = label
 		}
 	}
-	v.settingsItem(c, key, description, func(c *ui.Context) {
+	v.settingsItemExtra(c, key, description, extra, func(c *ui.Context) {
 		ui.MenuButton(c.Key("choice"), selected, func(m *ui.Menu) {
 			for i, label := range labels {
 				if m.Item(label).Checked(values[i] == value).Chosen() {

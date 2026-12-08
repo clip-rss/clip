@@ -371,6 +371,7 @@
       "title": "新文章通知",
       "titleSection": "通知",
       "modeDesc": "每篇：每条新文章一条；摘要：每次刷新一条汇总",
+      "help": "macOS 只允许已签名的应用发送通知。若收不到通知，请在「终端」中运行：\ncodesign --force --deep --sign - /Applications/Clip.app\n然后重新打开 Clip，并在「系统设置 › 通知 › Clip」中允许通知。应用安装在其他位置时请把路径换成实际路径；提示权限不足时在命令前加 sudo。",
       "each": "每篇",
       "summary": "摘要",
       "off": "关闭",

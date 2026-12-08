@@ -371,6 +371,7 @@
       "title": "New article notifications",
       "titleSection": "Notifications",
       "modeDesc": "Each: one per article; Summary: one per refresh batch",
+      "help": "macOS only lets signed apps send notifications. If you don't receive notifications, run this in Terminal:\ncodesign --force --deep --sign - /Applications/Clip.app\nThen reopen Clip and allow notifications in System Settings › Notifications › Clip. Replace the path if Clip is installed elsewhere; add sudo if you get a permission error.",
       "each": "Each",
       "summary": "Summary",
       "off": "Off",

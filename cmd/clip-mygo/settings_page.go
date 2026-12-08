@@ -20,6 +20,11 @@ const (
 	defaultStartupFilter = "unread"
 )
 
+// notificationHelpOS gates the help icon next to the notification mode to
+// macOS: its copy explains ad-hoc signing, which only applies there. Tests
+// override it to exercise both sides on the host platform.
+var notificationHelpOS = runtime.GOOS
+
 type settingsPageState struct {
 	tab, proxyHost, proxyPort string
 	initialized, busy         bool
@@ -36,6 +41,8 @@ type settingsPageState struct {
 	changelogOpen             bool
 	changelogError            bool
 	changelogOptions          *markdown.Options
+	noticeHelpOpen            bool
+	noticeHelpDismissed       bool
 	cache                     store.CacheStats
 	progress                  float64
 	progressLabel             string
@@ -197,9 +204,15 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 			badgeLabel = "settings.notification.unreadBadgeWin"
 			badgeDescription = "settings.notification.unreadBadgeWinDesc"
 		}
+		var notificationHelp func(*ui.Context)
+		if notificationHelpOS == "darwin" {
+			notificationHelp = func(c *ui.Context) {
+				v.settingsHelp(c, &s.noticeHelpOpen, &s.noticeHelpDismissed, v.text("settings.notification.help"))
+			}
+		}
 		settingsRows(c,
 			func(c *ui.Context) {
-				v.settingsChoice(c, "settings.notification.title", "settings.notification.modeDesc", v.settings.NotificationMode, []string{"each", "summary", "off"}, "settings.notification.", func(value string) {
+				v.settingsChoiceExtra(c, "settings.notification.title", "settings.notification.modeDesc", v.settings.NotificationMode, []string{"each", "summary", "off"}, "settings.notification.", notificationHelp, func(value string) {
 					v.updateAppearance(func(s *store.Settings) { s.NotificationMode = value })
 				})
 			},

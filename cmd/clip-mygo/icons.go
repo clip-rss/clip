@@ -92,6 +92,11 @@ var starOutlineSVG []byte
 
 var starOutlineIcon = ui.MustParseSVG(starOutlineSVG)
 
+//go:embed assets/question-mark-circled.svg
+var questionMarkSVG []byte
+
+var questionMarkIcon = ui.MustParseSVG(questionMarkSVG)
+
 // Match the existing frontend's 24-unit stroke icon vocabulary. SVGs are
 // parsed once; their currentColor follows the control's semantic text color.
 func shellSVG(body string) *ui.SVG {
