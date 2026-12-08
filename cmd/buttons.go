@@ -70,7 +70,7 @@ func shellButtonMotion(button ui.Element, pressScale float32) ui.Element {
 	return button.Scale(scale, scale)
 }
 
-func (v *runtimeView) shellSegmented(c *ui.Context, selected *int, labels ...string) ui.Element {
+func (v *runtimeView) shellSegmented(c *ui.Context, selected *int, horizontalPadding float32, labels ...string) ui.Element {
 	theme := c.Theme()
 	glassEnabled := v.settings.LiquidGlass && !c.Preferences().ReduceTransparency
 	parts := ui.SegmentedBase(c, selected, len(labels))
@@ -79,7 +79,7 @@ func (v *runtimeView) shellSegmented(c *ui.Context, selected *int, labels ...str
 	track.Children(func() {
 		var target ui.Element
 		for i, label := range labels {
-			segment := parts.Segment(i).Padding(theme.Space(1), theme.Space(3)).
+			segment := parts.Segment(i).Padding(theme.Space(1), horizontalPadding).
 				Radius(shellButtonRadius).TextColor(theme.Text).Label(label).Transition(shellColorMotion())
 			if i == *selected {
 				target = segment
@@ -101,7 +101,7 @@ func (v *runtimeView) shellSegmented(c *ui.Context, selected *int, labels ...str
 		// Keep one decoration in the track so it can move behind every label.
 		// Measuring the same text and padding also fits newly translated labels.
 		selection := ui.Box(c.Key("selection")).AttachTo(target, ui.AnchorTopLeft, ui.AnchorTopLeft).
-			Padding(theme.Space(1), theme.Space(3)).Radius(shellButtonRadius).
+			Padding(theme.Space(1), horizontalPadding).Radius(shellButtonRadius).
 			Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.12)).
 			ZIndex(-1).IgnoreInput(true).AccessHidden(true).
 			Transition(ui.ElementTransition{Position: true, Size: true, Duration: 180 * time.Millisecond, Ease: ui.EaseOut})

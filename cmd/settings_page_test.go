@@ -668,6 +668,36 @@ func TestSettingsRowsAndLanguageMenuAcrossLanguagesAndZoom(t *testing.T) {
 	}
 }
 
+func TestSettingsTabsFitOnOneRow(t *testing.T) {
+	options := childWindowOptions("toolbar.settings")
+	for _, language := range []string{"zh", "zh-TW", "en"} {
+		t.Run(language, func(t *testing.T) {
+			view := &runtimeView{settings: store.DefaultSettings()}
+			view.settings.Language = language
+			tt := ui.NewTester(func(c *ui.Context) {
+				theme := view.shellTheme("light", false)
+				view.applyWindowPreferences(c, &theme)
+				ui.Column(c).Fill().Children(func() {
+					childWindowTitleBar(c, view.text("toolbar.settings"))
+					view.nativeSettingsFields(c)
+				})
+			}, options.Width, options.Height)
+			general, ok := tt.AccessByRole(ui.RoleRadio, view.text("settings.tabs.general"))
+			if !ok {
+				t.Fatal("general tab missing")
+			}
+			right := float32(0)
+			for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"} {
+				item, ok := tt.AccessByRole(ui.RoleRadio, view.text("settings.tabs."+tab))
+				if !ok || item.Bounds.Y != general.Bounds.Y || item.Bounds.X < right || item.Bounds.X+item.Bounds.W > float32(options.Width) {
+					t.Fatalf("%s tab does not fit in the first row: %+v (found=%t)", tab, item.Bounds, ok)
+				}
+				right = item.Bounds.X + item.Bounds.W
+			}
+		})
+	}
+}
+
 func TestSettingsTabsStayFixedWhileContentScrolls(t *testing.T) {
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		for _, zoom := range []float32{1, 1.25, 1.5} {

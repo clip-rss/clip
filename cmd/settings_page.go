@@ -157,7 +157,7 @@ func (v *runtimeView) settingsTabs(c *ui.Context) {
 			selected = i
 		}
 	}
-	v.shellSegmented(c.Key("settings-tabs"), &selected, labels...).AlignSelf(ui.Center).Wrap().Label(v.text("settings.title")).OnChange(func() {
+	v.shellSegmented(c.Key("settings-tabs"), &selected, c.Theme().Space(2), labels...).AlignSelf(ui.Center).Wrap().Label(v.text("settings.title")).OnChange(func() {
 		s.tab, s.confirmAction, s.confirmID = tabs[selected], "", ""
 	})
 }

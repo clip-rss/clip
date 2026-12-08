@@ -126,7 +126,7 @@ func (v *runtimeView) readerFontMenu(c *ui.Context) {
 }
 
 func (v *runtimeView) readerSettingsSegment(c *ui.Context, key string, selected *int, labels ...string) ui.Element {
-	return v.shellSegmented(c, selected, labels...).AlignSelf(ui.Start).FontSize(13).Label(v.text(key))
+	return v.shellSegmented(c, selected, c.Theme().Space(3), labels...).AlignSelf(ui.Start).FontSize(13).Label(v.text(key))
 }
 
 func (v *runtimeView) changeReaderSettings(change func(*store.Settings)) {
