@@ -59,7 +59,7 @@ func run() (result error) {
 		return err
 	}
 	if *check {
-		fmt.Printf("clip-mygo runtime ready: %s\n", paths.Root)
+		fmt.Printf("clip runtime ready: %s\n", paths.Root)
 		return nil
 	}
 	if *dataDir == "" {

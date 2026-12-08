@@ -1,4 +1,4 @@
-// Package api 提供应用服务层，供原生 UI 入口（cmd/clip-mygo）调用。
+// Package api 提供应用服务层，供原生 UI 入口（cmd）调用。
 //
 // 设计约定：
 //   - 每个领域一个 Service（FeedService / ItemService / CategoryService /

@@ -39,7 +39,7 @@ try {
     $exe = Join-Path $buildDir "Clip.exe"
 
     Write-Host "Checking native UI lifetimes..."
-    Invoke-Native { go tool mygo vet ./cmd/clip-mygo }
+    Invoke-Native { go tool mygo vet ./cmd }
     if ($LASTEXITCODE -ne 0) { throw "mygo vet failed" }
 
     Write-Host "Building production Windows package (tags: production,mygo_nowebview)..."

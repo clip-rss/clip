@@ -163,7 +163,7 @@ DMG=""
 
 if [ "$SKIP_VET" -eq 0 ]; then
     note "Checking native UI lifetimes"
-    go tool mygo vet ./cmd/clip-mygo
+    go tool mygo vet ./cmd
 fi
 
 if [ -n "$NOTARY_PROFILE" ]; then
