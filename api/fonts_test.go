@@ -247,6 +247,9 @@ func TestListAndDeleteInstalledFonts(t *testing.T) {
 	if len(installed) != 1 || installed[0].ID != "lxgw-wenkai" {
 		t.Fatalf("installed = %+v, want exactly one lxgw-wenkai", installed)
 	}
+	if installed[0].Name != "霞鹜文楷" {
+		t.Fatalf("installed name = %q, want catalog display name", installed[0].Name)
+	}
 	if len(installed[0].Files) != 1 || installed[0].Files[0].Name != "LXGWWenKai-Regular.ttf" {
 		t.Fatalf("installed files = %+v, want the regular weight", installed[0].Files)
 	}
@@ -264,6 +267,35 @@ func TestListAndDeleteInstalledFonts(t *testing.T) {
 	}
 	if len(after) != 0 {
 		t.Fatalf("installed after delete = %+v, want empty", after)
+	}
+}
+
+// 旧安装（下载时还没有 sidecar）第一次拉到清单后要补记显示名。
+func TestFetchFontCatalogBackfillsInstalledDisplayName(t *testing.T) {
+	svc := newFontService(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"version":1,"release":"fonts-v1","fonts":[{"id":"lxgw-wenkai","name":"霞鹜文楷"}]}`))
+	})
+	dir := t.TempDir()
+	svc.fontDir = dir
+	if err := os.MkdirAll(filepath.Join(dir, "lxgw-wenkai"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lxgw-wenkai", "Old.ttf"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.FetchFontCatalog(); err != nil {
+		t.Fatalf("FetchFontCatalog: %v", err)
+	}
+	installed, err := svc.ListInstalledFonts()
+	if err != nil {
+		t.Fatalf("ListInstalledFonts: %v", err)
+	}
+	if len(installed) != 1 || installed[0].Name != "霞鹜文楷" {
+		t.Fatalf("installed = %+v, want backfilled display name", installed)
+	}
+	if len(installed[0].Files) != 1 || installed[0].TotalSize != 1 {
+		t.Fatalf("backfill sidecar was counted as a font asset: %+v", installed[0])
 	}
 }
 

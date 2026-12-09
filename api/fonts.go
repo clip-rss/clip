@@ -123,7 +123,42 @@ func FetchFontCatalogContext(parent context.Context, s *FontService) (*FontCatal
 		return nil, err
 	}
 	defer done()
-	return s.fetchFontCatalog(ctx)
+	cat, err := s.fetchFontCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Backfill display names for families installed before the sidecar existed.
+	s.recordInstalledNames(cat)
+	return cat, nil
+}
+
+// recordInstalledNames writes the catalog display name into each installed
+// family's sidecar when it is missing or stale. The name is display-only
+// metadata; a write failure must not fail the catalog request.
+func (s *FontService) recordInstalledNames(cat *FontCatalog) {
+	dir, err := s.installDir()
+	if err != nil {
+		return
+	}
+	installed, err := fonts.List(dir)
+	if err != nil {
+		return
+	}
+	names := make(map[string]string, len(cat.Fonts))
+	for _, def := range cat.Fonts {
+		if name := strings.TrimSpace(def.Name); name != "" {
+			names[def.ID] = name
+		}
+	}
+	for _, item := range installed {
+		name, ok := names[item.ID]
+		if !ok || name == item.Name {
+			continue
+		}
+		if err := fonts.WriteInfo(dir, item.ID, name); err != nil {
+			logging.Warnf("fonts", "record display name for %s: %v", item.ID, err)
+		}
+	}
 }
 
 func (s *FontService) fetchFontCatalog(ctx context.Context) (*FontCatalog, error) {
@@ -198,11 +233,20 @@ func DownloadFontContext(parent context.Context, s *FontService, id string) erro
 	if err != nil {
 		return err
 	}
-	return fonts.Download(ctx, s.dl, dir, def.ID, files, func(done, total int64) {
+	if err := fonts.Download(ctx, s.dl, dir, def.ID, files, func(done, total int64) {
 		if ctx.Err() == nil {
 			emitFontProgress(s.emit, id, done, total)
 		}
-	})
+	}); err != nil {
+		return err
+	}
+	// Records the display name so views without the remote catalog can label
+	// the family. Metadata only: failure must not turn a good install into a
+	// failed one.
+	if err := fonts.WriteInfo(dir, def.ID, def.Name); err != nil {
+		logging.Warnf("fonts", "record display name for %s: %v", def.ID, err)
+	}
+	return nil
 }
 
 // StopFontRequests is assembly-only and waits for download cleanup and callbacks.

@@ -12,6 +12,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,6 +23,65 @@ import (
 
 	updatesrc "github.com/clip-rss/clip/internal/download"
 )
+
+// infoFileName is a hidden sidecar inside each family directory recording the
+// catalog display name (「霞鹜文楷」), which the raw font files do not carry in
+// a usable form. Hidden files are metadata, not font assets.
+const infoFileName = ".clip-font.json"
+
+// Info is the sidecar content for one installed family.
+type Info struct {
+	Name string `json:"name"`
+}
+
+// WriteInfo records the catalog display name for an installed family. The name
+// is display-only metadata: an older install without a sidecar still works and
+// simply falls back to its id until a catalog name is learned.
+func WriteInfo(dir, family, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+	if !validName(family) {
+		return fmt.Errorf("fonts: invalid family name %q", family)
+	}
+	familyDir := filepath.Join(dir, family)
+	if info, err := os.Stat(familyDir); err != nil || !info.IsDir() {
+		return fmt.Errorf("fonts: %s is not installed", family)
+	}
+	data, err := json.Marshal(Info{Name: name})
+	if err != nil {
+		return fmt.Errorf("fonts: encode info for %s: %w", family, err)
+	}
+	tmp, err := os.CreateTemp(familyDir, ".font-info-*.part")
+	if err != nil {
+		return fmt.Errorf("fonts: create temp info: %w", err)
+	}
+	tmpPath := tmp.Name()
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tmp.Close()
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		return fmt.Errorf("fonts: write info for %s: %w", family, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("fonts: close temp info: %w", err)
+	}
+	// Windows rename fails when the target exists; the old sidecar is replaced.
+	target := filepath.Join(familyDir, infoFileName)
+	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("fonts: remove stale info for %s: %w", family, err)
+	}
+	if err := os.Rename(tmpPath, target); err != nil {
+		return fmt.Errorf("fonts: install info for %s: %w", family, err)
+	}
+	committed = true
+	return nil
+}
 
 // File 描述一个待下载的字体文件。
 type File struct {
@@ -218,16 +278,19 @@ type InstalledFile struct {
 	Size int64  `json:"size"`
 }
 
-// Installed 已安装的一个字体族。安装清单靠扫描目录得出，不落安装元数据：
+// Installed 已安装的一个字体族。安装清单靠扫描目录得出；Name 来自下载时写入的
+// 隐藏 sidecar（清单显示名），没有 sidecar 的旧安装为空，由调用方回退到 id。
 // 删目录即卸载，无状态、无迁移；代价是无法显示「有新版本可升级」，本次不做。
 type Installed struct {
 	ID        string          `json:"id"`
+	Name      string          `json:"name,omitempty"`
 	Files     []InstalledFile `json:"files"`
 	TotalSize int64           `json:"totalSize"`
 }
 
 // List 扫描 <dir> 的一级子目录，把每个目录当作一个已安装字体族。
 // 只统计通过 validName 校验的目录名；<dir> 下的散文件（旧扁平布局残留）忽略。
+// 族目录里的隐藏文件（.clip-font.json sidecar、下载临时文件）不算字体资产。
 // 结果按 ID 排序保证稳定。目录不存在时返回空列表（等价于「什么都没装」）。
 func List(dir string) ([]Installed, error) {
 	entries, err := os.ReadDir(dir)
@@ -242,13 +305,20 @@ func List(dir string) ([]Installed, error) {
 		if !e.IsDir() || !validName(e.Name()) {
 			continue
 		}
-		files, err := os.ReadDir(filepath.Join(dir, e.Name()))
+		familyDir := filepath.Join(dir, e.Name())
+		files, err := os.ReadDir(familyDir)
 		if err != nil {
 			return nil, fmt.Errorf("fonts: scan %s: %w", e.Name(), err)
 		}
 		inst := Installed{ID: e.Name()}
+		if data, err := os.ReadFile(filepath.Join(familyDir, infoFileName)); err == nil {
+			var info Info
+			if json.Unmarshal(data, &info) == nil {
+				inst.Name = strings.TrimSpace(info.Name)
+			}
+		}
 		for _, fe := range files {
-			if fe.IsDir() || !validName(fe.Name()) {
+			if fe.IsDir() || !validName(fe.Name()) || strings.HasPrefix(fe.Name(), ".") {
 				continue // 只统计合法裸文件，防远端清单之外的奇怪名字混进清单
 			}
 			info, err := fe.Info()

@@ -115,7 +115,7 @@ func (v *runtimeView) settingsFontLabel(id string) string {
 	}
 	for _, font := range v.readerFonts {
 		if font.id == id {
-			return font.family
+			return font.displayName()
 		}
 	}
 	return id

@@ -237,6 +237,65 @@ func TestListScansFamilyDirs(t *testing.T) {
 	}
 }
 
+// 下载时写入的 sidecar 提供清单显示名；它本身是元数据，不能计进字体资产。
+func TestListReadsDisplayNameSidecar(t *testing.T) {
+	dir := t.TempDir()
+	familyDir := filepath.Join(dir, "lxgw-wenkai")
+	if err := os.MkdirAll(familyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(familyDir, "a.ttf"), []byte("abc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteInfo(dir, "lxgw-wenkai", "霞鹜文楷"); err != nil {
+		t.Fatalf("WriteInfo: %v", err)
+	}
+	got, err := List(dir)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(got) != 1 || got[0].Name != "霞鹜文楷" {
+		t.Fatalf("family = %+v, want display name 霞鹜文楷", got)
+	}
+	if len(got[0].Files) != 1 || got[0].TotalSize != 3 {
+		t.Fatalf("sidecar counted as an asset: %+v", got[0])
+	}
+}
+
+// 旧安装没有 sidecar：Name 为空，由调用方回退到 id，不影响其它清单字段。
+func TestListWithoutSidecarHasEmptyName(t *testing.T) {
+	dir := t.TempDir()
+	familyDir := filepath.Join(dir, "old-font")
+	if err := os.MkdirAll(familyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(familyDir, "a.ttf"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := List(dir)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(got) != 1 || got[0].Name != "" {
+		t.Fatalf("family = %+v, want empty name", got)
+	}
+}
+
+// 名字是元数据，但也不能凭空写到字体根目录之外或不存在的族上。
+func TestWriteInfoRejectsUninstalledOrUnsafeFamily(t *testing.T) {
+	dir := t.TempDir()
+	if err := WriteInfo(dir, "not-installed", "X"); err == nil {
+		t.Error("writing info for a missing family should error")
+	}
+	if err := WriteInfo(dir, "../escape", "X"); err == nil {
+		t.Error("unsafe family should error")
+	}
+	// 空名字是合法的 no-op（例如清单没给显示名）。
+	if err := WriteInfo(dir, "anything", "  "); err != nil {
+		t.Errorf("blank name should be a no-op, got %v", err)
+	}
+}
+
 // List 对不存在的目录返回空列表，等价于「什么都没装」。
 func TestListEmptyWhenDirMissing(t *testing.T) {
 	got, err := List(filepath.Join(t.TempDir(), "does-not-exist"))

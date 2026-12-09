@@ -15,7 +15,17 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type readerFont struct{ id, family string }
+type readerFont struct{ id, family, name string }
+
+// displayName is the label for menus and labels. name is the catalog display
+// name recorded in the install sidecar; older installs without one fall back
+// to the id rather than exposing the internal registered alias (family).
+func (f readerFont) displayName() string {
+	if f.name != "" {
+		return f.name
+	}
+	return f.id
+}
 
 // MyGo retains registered faces for the application lifetime. Avoid registering
 // identical bytes again when the library opens or a download completes.
@@ -62,7 +72,7 @@ func readReaderFonts(root string) ([]readerFont, error) {
 			valid = true
 		}
 		if valid {
-			out = append(out, readerFont{id: item.ID, family: family})
+			out = append(out, readerFont{id: item.ID, family: family, name: item.Name})
 		}
 	}
 	if len(failures) > 0 {
@@ -129,7 +139,7 @@ func (v *runtimeView) installedFontCards(c *ui.Context, installed []fonts.Instal
 				break
 			}
 		}
-		catalog := api.FontDef{ID: font.id, Name: font.id}
+		catalog := api.FontDef{ID: font.id, Name: font.displayName()}
 		for _, entry := range v.fonts {
 			if entry.ID == font.id {
 				catalog = entry

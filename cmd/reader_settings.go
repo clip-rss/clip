@@ -91,6 +91,12 @@ func (v *runtimeView) readerFontMenu(c *ui.Context) {
 	if slices.Contains(presets, family) {
 		label = v.text("reader.font." + family)
 	}
+	for _, font := range v.readerFonts {
+		if font.id == family {
+			label = font.displayName()
+			break
+		}
+	}
 	button := ui.ButtonBase(c).FillWidth().MinWidth(0).Height(32).Padding(4, 10).Gap(8).
 		Radius(shellButtonRadius).Background(c.Theme().Surface).Border(1, c.Theme().Border).
 		TextColor(c.Theme().Text).Label(v.text("reader.settings.chooseFont")).Tooltip(label).Transition(shellColorMotion())
@@ -110,7 +116,7 @@ func (v *runtimeView) readerFontMenu(c *ui.Context) {
 		if len(v.readerFonts) > 0 {
 			m.Separator()
 			for _, font := range v.readerFonts {
-				if m.Item(font.id).Checked(family == font.id).Chosen() {
+				if m.Item(font.displayName()).Checked(family == font.id).Chosen() {
 					v.chooseReaderFont(font.id)
 				}
 			}

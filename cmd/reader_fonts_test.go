@@ -78,6 +78,34 @@ func TestReaderManyInstalledFontsKeepPopoverControlsVisible(t *testing.T) {
 	}
 }
 
+// 已下载字体在设置下拉与阅读字号弹层里用清单显示名，而不是内部族别名
+// （Clip Reader <id>）或原始 id；没有 sidecar 的旧安装回退到 id。
+func TestInstalledFontLabelsUseRecordedDisplayName(t *testing.T) {
+	v := &runtimeView{settings: store.DefaultSettings()}
+	v.settings.Language = "zh"
+	v.readerFonts = []readerFont{
+		{id: "lxgw-wenkai", family: "Clip Reader lxgw-wenkai", name: "霞鹜文楷"},
+		{id: "old-font", family: "Clip Reader old-font"},
+	}
+	if got := v.settingsFontLabel("lxgw-wenkai"); got != "霞鹜文楷" {
+		t.Fatalf("settings label = %q, want catalog display name", got)
+	}
+	if got := v.settingsFontLabel("old-font"); got != "old-font" {
+		t.Fatalf("settings label fallback = %q, want id", got)
+	}
+	tt := ui.NewTester(func(c *ui.Context) { v.readerFontMenu(c) }, 360, 240)
+	if err := tt.Click(v.text("reader.settings.chooseFont")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleMenuItemCheckBox, "霞鹜文楷"); !ok {
+		t.Fatal("reader font menu does not show the catalog display name")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleMenuItemCheckBox, "lxgw-wenkai"); ok {
+		t.Fatal("reader font menu still exposes the raw id")
+	}
+}
+
 func TestReaderInstalledFontAppliesPreviewsFallsBackAndDeletes(t *testing.T) {
 	v, next := actionFixture(t)
 	v.selectArticle(v.items[0].ID)
@@ -90,9 +118,15 @@ func TestReaderInstalledFontAppliesPreviewsFallsBackAndDeletes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Regular.ttf"), goregular.TTF, 0644); err != nil {
 		t.Fatal(err)
 	}
+	if err := fonts.WriteInfo(v.fontDirectory, "reader-test", "Reader Test Font"); err != nil {
+		t.Fatal(err)
+	}
 	v.reloadReaderFonts()
 	if len(v.readerFonts) != 1 || v.fontError != "" {
 		t.Fatalf("fonts=%+v error=%s", v.readerFonts, v.fontError)
+	}
+	if v.readerFonts[0].displayName() != "Reader Test Font" {
+		t.Fatalf("installed font display name = %q", v.readerFonts[0].displayName())
 	}
 	v.chooseReaderFont("reader-test")
 	_, _, _, family := v.readerTypography()
