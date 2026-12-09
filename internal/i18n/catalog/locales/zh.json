@@ -190,7 +190,8 @@
       "noStarred": "暂无星标文章",
       "noHasNote": "暂无有笔记的文章",
       "noToday": "今日暂无文章",
-      "noMatch": "未找到匹配「{{query}}」的文章"
+      "noMatch": "未找到匹配「{{query}}」的文章",
+      "notificationMissing": "通知对应的文章已不存在"
     }
   },
   "reader": {

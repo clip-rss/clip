@@ -6,32 +6,45 @@ import (
 	"time"
 
 	clipruntime "github.com/clip-rss/clip/internal/runtime"
-	"github.com/clip-rss/clip/internal/scheduler"
+	"github.com/clip-rss/clip/internal/store"
 )
 
-func TestNotificationResetsScopeAndDeletedTargetClearsReader(t *testing.T) {
+func TestNotificationSelectsSourceWithoutOpeningArticle(t *testing.T) {
 	v, next := actionFixture(t)
 	id := v.items[0].ID
-	v.query, v.categoryID, v.interactions.filter = "unrelated", 99, "starred"
+	feedID := v.items[0].FeedID
+	v.selected = &v.items[1]
+	v.query, v.categoryID, v.feedID = "unrelated", 99, 123
+	v.interactions.filter = "starred"
 	v.locateNotification(id)
 	next()
-	next()
-	if v.selected == nil || v.selected.ID != id || v.query != "" || v.categoryID != 0 || v.interactions.filter != "all" {
-		t.Fatal("notification did not resolve in neutral scope")
+	if v.feedID != feedID || v.categoryID != 0 || v.query != "" || v.interactions.filter != "all" {
+		t.Fatalf("notification scope = feed %d category %d query %q filter %q", v.feedID, v.categoryID, v.query, v.interactions.filter)
 	}
+	if v.selected != nil || v.selectionLoading {
+		t.Fatal("notification opened an article instead of only selecting its source")
+	}
+	if len(v.items) != 2 {
+		t.Fatalf("selected source list = %d items, want 2", len(v.items))
+	}
+}
+
+func TestDeletedNotificationTargetKeepsScopeAndReportsFeedback(t *testing.T) {
+	v, _ := actionFixture(t)
+	id := v.items[0].ID
 	if err := v.services.Store.DeleteItem(id); err != nil {
 		t.Fatal(err)
 	}
-	v.businessEvent(scheduler.ItemsUpdatedEvent, nil)
-	next()
-	if v.selected != nil || v.selectionLoading {
-		t.Fatal("deleted article remained selected after refresh")
-	}
+	v.feedID, v.categoryID, v.query = 123, 99, "kept"
 	v.locateNotification(id)
-	next()
-	next()
-	if v.selected != nil || v.status == "" || v.selectionLoading {
-		t.Fatal("deleted notification target did not terminate with feedback")
+	if v.pendingArticle != 0 {
+		t.Fatal("deleted notification target was still pending")
+	}
+	if v.feedID != 123 || v.categoryID != 99 || v.query != "kept" {
+		t.Fatal("deleted notification target changed the current scope")
+	}
+	if v.status != v.text("article.empty.notificationMissing") {
+		t.Fatalf("deleted notification feedback = %q", v.status)
 	}
 }
 
@@ -42,15 +55,31 @@ func TestNotificationBeforeRequestsReadyRetainsLatestTarget(t *testing.T) {
 	first, last := v.items[0].ID, v.items[1].ID
 	v.locateNotification(first)
 	v.locateNotification(last)
-	if v.pendingArticle != last || v.selected != nil {
+	if v.pendingArticle != last || v.feedID != 0 {
 		t.Fatal("early notification was not retained")
 	}
 	v.requests = requests
 	v.locateNotification(v.pendingArticle)
 	next()
-	next()
-	if v.pendingArticle != 0 || v.selected == nil || v.selected.ID != last {
+	if v.pendingArticle != 0 || v.feedID != v.items[0].FeedID || v.selected != nil {
 		t.Fatal("pending notification was not consumed after requests became ready")
+	}
+}
+
+func TestNotificationExpandsCollapsedSourceParents(t *testing.T) {
+	v, next := actionFixture(t)
+	parent, child := store.Category{ID: 10, Name: "Parent"}, store.Category{ID: 11, Name: "Child"}
+	child.ParentID = &parent.ID
+	v.categories = []store.Category{parent, child}
+	categoryID := child.ID
+	for i := range v.feeds {
+		v.feeds[i].CategoryID = &categoryID
+	}
+	v.state.CollapsedCategories = map[int64]bool{parent.ID: true, child.ID: true}
+	v.locateNotification(v.items[0].ID)
+	next()
+	if v.state.CollapsedCategories[parent.ID] || v.state.CollapsedCategories[child.ID] {
+		t.Fatal("collapsed ancestors still hide the notification source")
 	}
 }
 

@@ -190,7 +190,8 @@
       "noStarred": "No starred articles",
       "noHasNote": "No articles with notes",
       "noToday": "No articles today",
-      "noMatch": "No articles matching \"{{query}}\""
+      "noMatch": "No articles matching \"{{query}}\"",
+      "notificationMissing": "The article for this notification no longer exists"
     }
   },
   "reader": {
