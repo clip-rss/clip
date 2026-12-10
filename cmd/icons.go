@@ -6,12 +6,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Copied from the retained frontend Toolbar's SettingsIcon.
-//
-//go:embed assets/settings.svg
-var settingsSVG []byte
+//go:embed assets/gear.svg
+var gearSVG []byte
 
-var settingsIcon = ui.MustParseSVG(settingsSVG)
+var gearIcon = ui.MustParseSVG(gearSVG)
 
 // Copied from the retained ArticleList/EmptyState illustration.
 //
@@ -77,10 +75,10 @@ var checkSVG []byte
 
 var checkIcon = ui.MustParseSVG(checkSVG)
 
-//go:embed assets/external.svg
-var externalSVG []byte
+//go:embed assets/globe-browser.svg
+var globeBrowserSVG []byte
 
-var externalIcon = ui.MustParseSVG(externalSVG)
+var globeBrowserIcon = ui.MustParseSVG(globeBrowserSVG)
 
 //go:embed assets/star.svg
 var starSVG []byte
@@ -97,6 +95,67 @@ var questionMarkSVG []byte
 
 var questionMarkIcon = ui.MustParseSVG(questionMarkSVG)
 
+//go:embed assets/check-circled.svg
+var checkCircledSVG []byte
+
+var checkCircledIcon = ui.MustParseSVG(checkCircledSVG)
+
+//go:embed assets/radiobutton.svg
+var radiobuttonSVG []byte
+
+var radiobuttonIcon = ui.MustParseSVG(radiobuttonSVG)
+
+// Stepper +/− glyphs used by the composite number input.
+//
+//go:embed assets/plus.svg
+var plusSVG []byte
+
+var plusGlyphIcon = ui.MustParseSVG(plusSVG)
+
+//go:embed assets/minus.svg
+var minusSVG []byte
+
+var minusGlyphIcon = ui.MustParseSVG(minusSVG)
+
+// Exit-focus icon (four arrows pointing inward), shown while focus mode is on.
+//
+//go:embed assets/exit-full-screen.svg
+var exitFullScreenSVG []byte
+
+var exitFullScreenIcon = ui.MustParseSVG(exitFullScreenSVG)
+
+// Reader-toolbar action icons from the retained frontend set.
+//
+//go:embed assets/pencil-1.svg
+var pencilSVG []byte
+
+var pencilIcon = ui.MustParseSVG(pencilSVG)
+
+//go:embed assets/target.svg
+var targetSVG []byte
+
+var targetIcon = ui.MustParseSVG(targetSVG)
+
+//go:embed assets/letter-case-capitalize.svg
+var letterCaseSVG []byte
+
+var letterCaseIcon = ui.MustParseSVG(letterCaseSVG)
+
+//go:embed assets/magnifying-glass.svg
+var magnifierSVG []byte
+
+var magnifierIcon = ui.MustParseSVG(magnifierSVG)
+
+//go:embed assets/star-filled.svg
+var starFilledSVG []byte
+
+var starFilledIcon = ui.MustParseSVG(starFilledSVG)
+
+//go:embed assets/star-new.svg
+var starNewSVG []byte
+
+var starNewIcon = ui.MustParseSVG(starNewSVG)
+
 // Match the existing frontend's 24-unit stroke icon vocabulary. SVGs are
 // parsed once; their currentColor follows the control's semantic text color.
 func shellSVG(body string) *ui.SVG {
@@ -107,7 +166,6 @@ var (
 	plusIcon      = shellSVG(`<path d="M12 5v14M5 12h14"/>`)
 	pauseIcon     = shellSVG(`<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>`)
 	warningIcon   = shellSVG(`<path d="m12 3 10 18H2Z M12 9v4m0 4h.01"/>`)
-	searchIcon    = shellSVG(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>`)
 	clearIcon     = shellSVG(`<path d="M18 6 6 18M6 6l12 12"/>`)
 	clipboardIcon = shellSVG(`<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/>`)
 	sidebarIcon   = shellSVG(`<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>`)

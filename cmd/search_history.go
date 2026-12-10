@@ -11,7 +11,7 @@ import (
 // readerSearchToggle opens the search panel from the reader toolbar.
 func (v *runtimeView) readerSearchToggle(c *ui.Context) ui.Element {
 	state := &v.interactions
-	button := readerToolbarButton(c.Key("reader-search"), searchIcon, state.searchOpen || v.query != "").
+	button := readerToolbarButton(c.Key("reader-search"), magnifierIcon, state.searchOpen || v.query != "").
 		Label(v.text("native.search")).Tooltip(v.text("native.search"))
 	button.OnClick(func() {
 		state.searchOpen = !state.searchOpen
@@ -72,7 +72,7 @@ func (v *runtimeView) readerSearchPanel(c *ui.Context, anchor ui.Element) {
 					state.historyItems[0].Focus(c)
 				}
 			})
-			ui.Icon(c, searchIcon).Absolute().Left(8).Top(8).Width(16).Height(16).TextColor(c.Theme().TextMuted).AccessHidden(true)
+			ui.Icon(c, magnifierIcon).Absolute().Left(8).Top(8).Width(16).Height(16).TextColor(c.Theme().TextMuted).AccessHidden(true)
 			if v.query != "" {
 				articleIconButton(c.Key("search-clear"), clearIcon).Width(24).Height(24).Padding(4).Absolute().Right(4).Top(4).
 					Label(v.text("toolbar.clearSearch")).Tooltip(v.text("toolbar.clearSearch")).OnClick(func() {

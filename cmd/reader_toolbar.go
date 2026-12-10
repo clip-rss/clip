@@ -8,8 +8,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var fullTextIcon = shellSVG(`<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8"/>`)
-var typographyIcon = shellSVG(`<path d="m3 19 6-14 6 14M5 15h8M17 9h6M20 9v10"/>`)
 var returnIcon = shellSVG(`<path d="m9 14-4-4 4-4M5 10h9a5 5 0 0 1 0 10h-3"/>`)
 
 const (
@@ -76,9 +74,9 @@ func (v *runtimeView) readerToolbar(c *ui.Context) ui.Element {
 	action := func(key string, icon *ui.SVG, highlighted bool) ui.Element {
 		return readerToolbarButton(c.Key(key), icon, highlighted).Label(v.text(key)).Tooltip(v.text(key))
 	}
-	readKey := "reader.toolbar.markRead"
+	readKey, readIcon := "reader.toolbar.markRead", checkCircledIcon
 	if item != nil && item.IsRead {
-		readKey = "reader.toolbar.markUnread"
+		readKey, readIcon = "reader.toolbar.markUnread", radiobuttonIcon
 	}
 	mode, fullKey := "done", "reader.fullText.done"
 	if item != nil {
@@ -149,21 +147,29 @@ func (v *runtimeView) readerToolbar(c *ui.Context) ui.Element {
 				action("reader.toolbar.backToPosition", returnIcon, false).OnClick(v.returnReaderPosition)
 			}
 			if !compact {
-				action(readKey, checkIcon, false).OnClick(func() { v.markArticle(item.ID, !item.IsRead) })
+				action(readKey, readIcon, false).OnClick(func() { v.markArticle(item.ID, !item.IsRead) })
 			}
-			starKey, star := "reader.toolbar.star", starOutlineIcon
-			if item.IsStarred {
-				starKey, star = "reader.toolbar.unstar", starIcon
+			starKey, star := "reader.toolbar.star", starNewIcon
+			starred := item.IsStarred
+			if starred {
+				starKey, star = "reader.toolbar.unstar", starFilledIcon
 			}
-			action(starKey, star, item.IsStarred).OnClick(func() { v.toggleArticleStar(item.ID) })
+			starButton := action(starKey, star, starred).OnClick(func() { v.toggleArticleStar(item.ID) })
+			if starred {
+				starButton.TextColor(c.Theme().Accent)
+			}
 			if !compact {
-				action("note.title", noteIcon, v.noteOpen || item.Note != "").AccessSelected(v.noteOpen).OnClick(v.toggleNote)
-				action("reader.toolbar.openInBrowser", externalIcon, false).Disabled(reading.BaseURL(item.URL) == "").OnClick(func() { v.openReaderOriginal(c) })
-				action(fullKey, fullTextIcon, mode == "full").AccessSelected(mode == "full").Disabled(mode == "fetching" || mode == "done").OnClick(v.fullTextAction)
+				action("note.title", pencilIcon, v.noteOpen || item.Note != "").AccessSelected(v.noteOpen).OnClick(v.toggleNote)
+				action("reader.toolbar.openInBrowser", globeBrowserIcon, false).Disabled(reading.BaseURL(item.URL) == "").OnClick(func() { v.openReaderOriginal(c) })
+				action(fullKey, targetIcon, mode == "full").AccessSelected(mode == "full").Disabled(mode == "fetching" || mode == "done").OnClick(v.fullTextAction)
 			}
-			settingsButton = action("reader.settings.title", typographyIcon, v.typographyOpen).OnClick(func() { v.typographyOpen = !v.typographyOpen })
+			settingsButton = action("reader.settings.title", letterCaseIcon, v.typographyOpen).OnClick(func() { v.typographyOpen = !v.typographyOpen })
 			if !compact {
-				action(focusKey, focusIcon, false).OnClick(v.toggleFocus)
+				focusGlyph := focusIcon
+				if v.interactions.focusMode {
+					focusGlyph = exitFullScreenIcon
+				}
+				action(focusKey, focusGlyph, false).OnClick(v.toggleFocus)
 			} else {
 				more := action("native.readerActions", moreIcon, false).PopoverMenuButton(
 					actionMenu(!inlineSearch && !v.interactions.focusMode, !inlineSettings && !v.interactions.focusMode), shellEndMenuOptions(c))
@@ -239,12 +245,12 @@ func (v *runtimeView) readerAppSettings(c *ui.Context) ui.Element {
 				const period = 4 * time.Second
 				angle := 360 * float32(p.Now().UnixNano()%int64(period)) / float32(period)
 				p.Transform(ui.Rotation(angle), bounds.X+bounds.W/2, bounds.Y+bounds.H/2, func() {
-					p.Icon(settingsIcon, bounds, color)
+					p.Icon(gearIcon, bounds, color)
 				})
 				p.AnimationFrameRate(30)
 			})
 		} else {
-			ui.Icon(c, settingsIcon).Size(16, 16)
+			ui.Icon(c, gearIcon).Size(16, 16)
 		}
 		if updateAvailable {
 			ui.Box(c).Absolute().Top(3).Right(3).Size(7, 7).Radius(3.5).Background(c.Theme().Danger).PassThrough()

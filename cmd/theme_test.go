@@ -55,7 +55,6 @@ func TestNativeSemanticPaletteMatchesRetainedCSS(t *testing.T) {
 				"bg-primary": theme.Background, "bg-secondary": theme.Surface, "bg-tertiary": theme.SurfaceHover,
 				"text-primary": theme.Text, "text-secondary": theme.TextMuted, "accent": theme.Accent,
 				"border": theme.Border, "danger": theme.Danger, "warning": theme.Warning, "success": theme.Success,
-				"star": articleStarColor(&theme),
 			} {
 				if colorHex(color) != tokens[token] {
 					t.Errorf("%s native=%s retained=%s", token, colorHex(color), tokens[token])

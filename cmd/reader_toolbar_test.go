@@ -138,7 +138,7 @@ func TestReaderToolbarRefractsBackdropAtBottomEdge(t *testing.T) {
 
 func TestReaderToolbarSharesGlassAcrossAllActions(t *testing.T) {
 	view := &runtimeView{settings: store.Settings{Language: "en", LiquidGlass: true},
-		selected: &store.Item{ID: 1, Title: "Article", IsStarred: true}}
+		selected: &store.Item{ID: 1, Title: "Article"}}
 	view.readerWidth = 720
 	view.query = "Article"
 	theme := shellThemeAccent("dark", false, "red")
@@ -183,6 +183,34 @@ func TestReaderToolbarSharesGlassAcrossAllActions(t *testing.T) {
 	if !ok || settings.Bounds.X != first.Bounds.X {
 		t.Fatalf("empty reader toolbar group is not aligned to the left inset: %+v", settings.Bounds)
 	}
+}
+
+// The filled star reads as a saved state, so it must follow the theme accent
+// rather than the neutral toolbar foreground.
+func TestReaderToolbarStarredStarFollowsAccent(t *testing.T) {
+	view := &runtimeView{settings: store.Settings{Language: "en"}, selected: &store.Item{ID: 1, Title: "Article", IsStarred: true}}
+	view.readerWidth = 720
+	theme := shellThemeAccent("light", false, "red")
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(&theme)
+		ui.Column(c).Fill().Background(theme.Background).Children(func() { view.readerToolbar(c) })
+	}, 720, 64)
+	star, ok := tt.AccessByRole(ui.RoleButton, view.text("reader.toolbar.unstar"))
+	if !ok {
+		t.Fatal("starred reader toolbar is missing its star button")
+	}
+	before := tt.Image()
+	theme = shellThemeAccent("light", false, "teal")
+	tt.Frame()
+	after := tt.Image()
+	for y := int(star.Bounds.Y); y < int(star.Bounds.Y+star.Bounds.H); y++ {
+		for x := int(star.Bounds.X); x < int(star.Bounds.X+star.Bounds.W); x++ {
+			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
+				return
+			}
+		}
+	}
+	t.Fatal("starred reader-toolbar star does not follow the theme accent")
 }
 
 func TestReaderSettingsUpdateBadgeAndMotion(t *testing.T) {

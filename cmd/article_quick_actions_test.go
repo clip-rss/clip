@@ -5,8 +5,36 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clip-rss/clip/internal/store"
 	"github.com/egoist/mygo/ui"
 )
+
+// The middle column shows the same saved-star state as the reader toolbar, so
+// its quick-action star follows the theme accent as well.
+func TestArticleListStarredStarFollowsAccent(t *testing.T) {
+	v := &runtimeView{settings: store.Settings{Language: "en"}, items: []store.Item{{ID: 1, Title: "Starred article", IsStarred: true}}}
+	theme := shellThemeAccent("light", false, "red")
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(&theme)
+		v.articleList(c)
+	}, 340, 600)
+	star, ok := tt.Find(v.text("article.filter.starred"))
+	if !ok {
+		t.Fatal("starred article row is missing its quick star")
+	}
+	before := tt.Image()
+	theme = shellThemeAccent("light", false, "teal")
+	tt.Frame()
+	after := tt.Image()
+	for y := int(star.Y); y < int(star.Y+star.H); y++ {
+		for x := int(star.X); x < int(star.X+star.W); x++ {
+			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
+				return
+			}
+		}
+	}
+	t.Fatal("starred article-list star does not follow the theme accent")
+}
 
 func TestReaderOriginalActionKeepsSelectionAndReportsFailure(t *testing.T) {
 	v, _ := actionFixture(t)

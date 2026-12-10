@@ -36,10 +36,10 @@ func shellNumberStepper(c *ui.Context, key any, value *float64, lo, hi float64, 
 				onChange()
 			}
 		}
-		button := func(glyph, name string, delta int) {
+		button := func(icon *ui.SVG, name string, delta int) {
 			b := ui.ButtonBase(c).Width(32).Grow(0).AlignSelf(ui.Stretch).
 				Padding(0).Label(name).Disabled(disabled)
-			b.Children(func() { ui.Text(c, glyph).FontSize(16).SingleLine() })
+			b.Children(func() { ui.Icon(c, icon).Size(16, 16) })
 			if !disabled {
 				switch {
 				case b.Pressed():
@@ -52,7 +52,7 @@ func shellNumberStepper(c *ui.Context, key any, value *float64, lo, hi float64, 
 		}
 		divider := func() { ui.Box(c).Width(1).AlignSelf(ui.Stretch).Background(theme.Border) }
 
-		button("-", decreaseLabel, -1)
+		button(minusGlyphIcon, decreaseLabel, -1)
 		divider()
 		ui.Box(c).Width(52).AlignSelf(ui.Stretch).Justify(ui.Center).Children(func() {
 			input := ui.TextInputBase(c, draft).FillWidth().FontSize(14).TextAlign(ui.Center).
@@ -80,7 +80,7 @@ func shellNumberStepper(c *ui.Context, key any, value *float64, lo, hi float64, 
 			}
 		})
 		divider()
-		button("+", increaseLabel, 1)
+		button(plusGlyphIcon, increaseLabel, 1)
 	})
 	return group
 }

@@ -115,11 +115,3 @@ func shellThemeAccent(preference string, systemDark bool, accentID string) ui.Th
 func (v *runtimeView) shellTheme(preference string, systemDark bool) ui.Theme {
 	return shellThemeAccent(preference, systemDark, v.settings.AccentColor)
 }
-
-// The retained palette distinguishes saved stars from capacity warnings.
-func articleStarColor(theme *ui.Theme) ui.Color {
-	if theme.Dark {
-		return ui.Hex("#fbbf24")
-	}
-	return ui.Hex("#d97706")
-}

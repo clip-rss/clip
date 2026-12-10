@@ -282,7 +282,7 @@ func TestToolbarButtonGlassRespectsTransparencyPreferences(t *testing.T) {
 			tt := ui.NewTester(func(c *ui.Context) {
 				c.SetTheme(&theme)
 				ui.Box(c).Fill().Background(background).Children(func() {
-					view.toolbarIconButton(c, searchIcon, toolbarButtonSize).Absolute().Left(16).Top(16)
+					view.toolbarIconButton(c, magnifierIcon, toolbarButtonSize).Absolute().Left(16).Top(16)
 				})
 			}, 64, 64)
 			tt.SetPreferences(ui.Preferences{ReduceTransparency: test.reduce, TextScale: 1})

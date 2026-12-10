@@ -200,7 +200,7 @@ func (v *runtimeView) articleList(c *ui.Context) {
 						}
 						star := articleIconButton(c.Key("quick-star"), icon).Label(label).Tooltip(v.text(starLabel))
 						if item.IsStarred {
-							star.TextColor(articleStarColor(c.Theme()))
+							star.TextColor(c.Theme().Accent)
 						}
 						star.OnClick(func() { v.toggleArticleStar(item.ID) })
 					})
