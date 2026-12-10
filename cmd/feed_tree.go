@@ -2,6 +2,7 @@ package main
 
 import (
 	i18n "github.com/clip-rss/clip/internal/i18n/catalog"
+	"runtime"
 	"sort"
 	"strconv"
 
@@ -12,6 +13,19 @@ import (
 )
 
 type feedDrag struct{ ID int64 }
+
+// feedDragCursorOS selects the drag-handle pointer. Windows has no open-hand
+// cursor, and mygo maps CursorGrab to the link-like Hand there, so Windows
+// uses the four-way move arrow; macOS keeps the open hand. Tests override it
+// to cover both mappings on the host platform.
+var feedDragCursorOS = runtime.GOOS
+
+func feedDragCursor() ui.Cursor {
+	if feedDragCursorOS == "windows" {
+		return ui.CursorMove
+	}
+	return ui.CursorGrab
+}
 
 func feedErrored(feed store.Feed) bool {
 	return feed.Status == "error" || feed.ErrorCount > 0 && feed.LastError != nil && *feed.LastError != ""
@@ -231,7 +245,15 @@ func (v *runtimeView) feedRow(c *ui.Context, feed store.Feed, depth int) {
 		button := treeNavigationButton(c.Key("feed-title"), v.feedID == feed.ID).Grow(1).MinWidth(0).Label(feed.Title).Tooltip(feed.Title).Drag(feedDrag{feed.ID}).OnClick(func() { v.selectScope(feed.ID, 0) })
 		button.Children(func() {
 			treeSelectionMark(c, v.feedID == feed.ID)
-			ui.Box(c).Width(16).Height(16).Shrink(0)
+			// The leading slot keeps feed icons aligned with folder rows; on
+			// hover it also shows the drag handle without shifting the row.
+			// Only the handle itself takes the grab cursor.
+			slot := ui.Row(c.Key("feed-drag-handle")).Width(16).Height(16).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
+			if button.Hovered() {
+				slot.Cursor(feedDragCursor()).Children(func() {
+					ui.Icon(c, dragHandleIcon).Width(15).Height(15).TextColor(c.Theme().TextMuted)
+				})
+			}
 			var image ui.ImageSource
 			if v.favicons != nil {
 				image = v.favicons.get(feed.Icon)

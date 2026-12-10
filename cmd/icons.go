@@ -146,6 +146,13 @@ var starFilledSVG []byte
 
 var starFilledIcon = ui.MustParseSVG(starFilledSVG)
 
+// Hover affordance hinting that a sidebar feed row can be dragged.
+//
+//go:embed assets/drag-handle-dots-2.svg
+var dragHandleSVG []byte
+
+var dragHandleIcon = ui.MustParseSVG(dragHandleSVG)
+
 // Match the existing frontend's 24-unit stroke icon vocabulary. SVGs are
 // parsed once; their currentColor follows the control's semantic text color.
 func shellSVG(body string) *ui.SVG {

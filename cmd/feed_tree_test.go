@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image/color"
 	"strconv"
 	"testing"
 
@@ -229,6 +230,65 @@ func TestNativeFeedDragMovePauseAndDeleteClearsReader(t *testing.T) {
 	next()
 	if v.selected != nil || len(v.items) != 0 || len(v.feeds) != 0 || v.totalUnread != 0 {
 		t.Fatal("source deletion left reader/list/count state")
+	}
+}
+
+func TestFeedRowHoverRevealsDragHandleAndPlatformCursor(t *testing.T) {
+	v, next := actionFixture(t)
+	v.reloadBusinessState()
+	next()
+	theme := shellTheme("light", false)
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(&theme)
+		ui.Column(c).Fill().Children(func() { v.feedTree(c) })
+	}, 300, 600)
+	row, ok := tt.AccessByRole(ui.RoleButton, "Feed")
+	if !ok {
+		t.Fatal("feed row missing")
+	}
+	// The leading slot, left of the favicon, stays blank until hover.
+	slotColors := func() map[color.RGBA]bool {
+		seen := map[color.RGBA]bool{}
+		for y := int(row.Bounds.Y + 8); y < int(row.Bounds.Y+24); y++ {
+			for x := int(row.Bounds.X + 8); x < int(row.Bounds.X+24); x++ {
+				seen[tt.Image().RGBAAt(x, y)] = true
+			}
+		}
+		return seen
+	}
+	tt.Move(4, 560)
+	tt.Frame()
+	if got := tt.Cursor(); got != ui.CursorDefault {
+		t.Fatalf("feed row shows cursor %v before hover", got)
+	}
+	if got := slotColors(); len(got) != 1 {
+		t.Fatalf("drag handle painted without hover (%d colors)", len(got))
+	}
+	// Hovering the row reveals the handle but keeps the arrow; only the
+	// handle itself changes the pointer.
+	tt.Move(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+	tt.Frame()
+	if got := tt.Cursor(); got != ui.CursorDefault {
+		t.Fatalf("hovering the row shows cursor %v, want default", got)
+	}
+	if got := slotColors(); len(got) < 2 {
+		t.Fatal("hover did not reveal the drag handle")
+	}
+	tt.Move(row.Bounds.X+16, row.Bounds.Y+16)
+	tt.Frame()
+	// Windows has no open-hand cursor (mygo maps CursorGrab to the link-like
+	// Hand there), so it gets the move arrow; elsewhere the open hand.
+	restore := feedDragCursorOS
+	t.Cleanup(func() { feedDragCursorOS = restore })
+	for _, tc := range []struct {
+		os   string
+		want ui.Cursor
+	}{{"windows", ui.CursorMove}, {"darwin", ui.CursorGrab}, {"linux", ui.CursorGrab}} {
+		feedDragCursorOS = tc.os
+		tt.Frame()
+		if got := tt.Cursor(); got != tc.want {
+			t.Fatalf("drag handle on %s shows cursor %v, want %v", tc.os, got, tc.want)
+		}
 	}
 }
 
