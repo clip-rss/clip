@@ -81,11 +81,6 @@ var globeBrowserSVG []byte
 var globeBrowserIcon = ui.MustParseSVG(globeBrowserSVG)
 
 //go:embed assets/star.svg
-var starSVG []byte
-
-var starIcon = ui.MustParseSVG(starSVG)
-
-//go:embed assets/starOutline.svg
 var starOutlineSVG []byte
 
 var starOutlineIcon = ui.MustParseSVG(starOutlineSVG)
@@ -150,11 +145,6 @@ var magnifierIcon = ui.MustParseSVG(magnifierSVG)
 var starFilledSVG []byte
 
 var starFilledIcon = ui.MustParseSVG(starFilledSVG)
-
-//go:embed assets/star-new.svg
-var starNewSVG []byte
-
-var starNewIcon = ui.MustParseSVG(starNewSVG)
 
 // Match the existing frontend's 24-unit stroke icon vocabulary. SVGs are
 // parsed once; their currentColor follows the control's semantic text color.

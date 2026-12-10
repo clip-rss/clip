@@ -192,7 +192,7 @@ func (v *runtimeView) articleList(c *ui.Context) {
 						LinearGradient(ui.LinearGradient{From: background.Alpha(0), To: background, Angle: 90, End: 0.25}).Children(func() {
 						starLabel, icon := "reader.toolbar.star", starOutlineIcon
 						if item.IsStarred {
-							starLabel, icon = "reader.toolbar.unstar", starIcon
+							starLabel, icon = "reader.toolbar.unstar", starFilledIcon
 						}
 						label := v.text(starLabel)
 						if !showActions {

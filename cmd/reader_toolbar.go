@@ -149,7 +149,7 @@ func (v *runtimeView) readerToolbar(c *ui.Context) ui.Element {
 			if !compact {
 				action(readKey, readIcon, false).OnClick(func() { v.markArticle(item.ID, !item.IsRead) })
 			}
-			starKey, star := "reader.toolbar.star", starNewIcon
+			starKey, star := "reader.toolbar.star", starOutlineIcon
 			starred := item.IsStarred
 			if starred {
 				starKey, star = "reader.toolbar.unstar", starFilledIcon
