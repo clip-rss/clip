@@ -20,9 +20,16 @@ type feedDrag struct{ ID int64 }
 // to cover both mappings on the host platform.
 var feedDragCursorOS = runtime.GOOS
 
-func feedDragCursor() ui.Cursor {
+// feedDragCursor is the drag-handle pointer: the open hand, or the closed
+// hand while the handle is pressed, as macOS's grab/grabbing pair. Windows
+// keeps the move arrow either way, its CursorGrabbing being the same
+// four-way cursor.
+func feedDragCursor(pressed bool) ui.Cursor {
 	if feedDragCursorOS == "windows" {
 		return ui.CursorMove
+	}
+	if pressed {
+		return ui.CursorGrabbing
 	}
 	return ui.CursorGrab
 }
@@ -247,10 +254,11 @@ func (v *runtimeView) feedRow(c *ui.Context, feed store.Feed, depth int) {
 			treeSelectionMark(c, v.feedID == feed.ID)
 			// The leading slot keeps feed icons aligned with folder rows; on
 			// hover it also shows the drag handle without shifting the row.
-			// Only the handle itself takes the grab cursor.
+			// Only the handle itself takes the grab cursor, closed while the
+			// handle is pressed.
 			slot := ui.Row(c.Key("feed-drag-handle")).Width(16).Height(16).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
 			if button.Hovered() {
-				slot.Cursor(feedDragCursor()).Children(func() {
+				slot.Cursor(feedDragCursor(button.Pressed())).Children(func() {
 					ui.Icon(c, dragHandleIcon).Width(15).Height(15).TextColor(c.Theme().TextMuted)
 				})
 			}

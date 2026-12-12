@@ -277,17 +277,32 @@ func TestFeedRowHoverRevealsDragHandleAndPlatformCursor(t *testing.T) {
 	tt.Move(row.Bounds.X+16, row.Bounds.Y+16)
 	tt.Frame()
 	// Windows has no open-hand cursor (mygo maps CursorGrab to the link-like
-	// Hand there), so it gets the move arrow; elsewhere the open hand.
+	// Hand there), so it gets the move arrow; elsewhere the open hand. Pressing
+	// the handle closes the hand (grabbing) on macOS/Linux, as when dragging.
 	restore := feedDragCursorOS
 	t.Cleanup(func() { feedDragCursorOS = restore })
 	for _, tc := range []struct {
-		os   string
-		want ui.Cursor
-	}{{"windows", ui.CursorMove}, {"darwin", ui.CursorGrab}, {"linux", ui.CursorGrab}} {
+		os           string
+		hover, press ui.Cursor
+	}{
+		{"windows", ui.CursorMove, ui.CursorMove},
+		{"darwin", ui.CursorGrab, ui.CursorGrabbing},
+		{"linux", ui.CursorGrab, ui.CursorGrabbing},
+	} {
 		feedDragCursorOS = tc.os
 		tt.Frame()
-		if got := tt.Cursor(); got != tc.want {
-			t.Fatalf("drag handle on %s shows cursor %v, want %v", tc.os, got, tc.want)
+		if got := tt.Cursor(); got != tc.hover {
+			t.Fatalf("drag handle on %s shows cursor %v, want %v", tc.os, got, tc.hover)
+		}
+		tt.Press(row.Bounds.X+16, row.Bounds.Y+16)
+		tt.Frame()
+		if got := tt.Cursor(); got != tc.press {
+			t.Fatalf("pressed drag handle on %s shows cursor %v, want %v", tc.os, got, tc.press)
+		}
+		tt.CancelPress()
+		tt.Frame()
+		if got := tt.Cursor(); got != tc.hover {
+			t.Fatalf("released drag handle on %s shows cursor %v, want %v", tc.os, got, tc.hover)
 		}
 	}
 }
