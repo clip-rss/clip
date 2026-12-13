@@ -228,7 +228,16 @@ fi
 # layout, symlinks and permissions the signature seals.
 UPDATE_ZIP="$WORK/$NAME-darwin-$ARCH.zip"
 note "Creating update archive $NAME-darwin-$ARCH.zip"
-ditto -c -k --keepParent "$APP" "$UPDATE_ZIP"
+# --norsrc --noextattr keep extended attributes out of the archive. Without
+# them ditto stores each xattr as an AppleDouble "._name" sibling file; a plain
+# ZIP extractor (the Go updaters, unzip) writes those back into the bundle as
+# regular files, which breaks the code signature seal ("a sealed resource is
+# missing or invalid") and makes macOS refuse notifications and launch.
+COPYFILE_DISABLE=1 ditto -c -k --keepParent --norsrc --noextattr "$APP" "$UPDATE_ZIP"
+
+if unzip -Z1 "$UPDATE_ZIP" | grep -qE '(^|/)\._'; then
+    die "update archive contains AppleDouble metadata; the signature would break after extraction"
+fi
 
 count="$(unzip -Z1 "$UPDATE_ZIP" | awk -F/ '$1 ~ /\.app$/{print $1}' | sort -u | wc -l | tr -d ' ')"
 [ "$count" = "1" ] || die "update archive must contain exactly one .app, found $count"
