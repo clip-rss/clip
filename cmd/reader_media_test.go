@@ -266,7 +266,9 @@ func TestReaderImageCompletionKeepsVisibleTextInPlace(t *testing.T) {
 			view.media.results = []readerImageResult{{key: imageKey, data: readerTestPNG(t)}}
 			window.Frame()
 			after := paragraph.Bounds(ctx)
-			if !test.wheel && after.Y != before.Y || test.wheel && after.Y > before.Y {
+			// Layout rounds sub-pixel offsets between frames (24 vs 24.00003 on
+			// macOS); the contract is that the paragraph does not move visibly.
+			if !test.wheel && math.Abs(float64(after.Y-before.Y)) > 0.01 || test.wheel && after.Y > before.Y {
 				t.Fatalf("image completion moved the visible paragraph from %g to %g", before.Y, after.Y)
 			}
 			if test.wheel {

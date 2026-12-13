@@ -1,3 +1,52 @@
+## 0.10.0
+
+#### 2026-12-13
+
+### 新增
+- 全面迁移到原生界面，不再依赖系统 WebView
+- 新增液态玻璃效果
+- 点击系统通知直接定位到对应订阅源
+- 设置 › 通知新增 macOS 签名帮助说明
+
+### 修复
+- 修复 Windows 偶发「无法在设置线程模式后对其加以更改」提示
+- 已下载字体改为显示字体名称
+- 修复 macOS 启动后 Dock 未读徽标未恢复的问题
+
+### 优化
+- 视觉细节与旧版对齐
+- 重新组织语言包与业务服务代码，移除前端工程
+
+### New Features
+- Fully migrated to a native interface that no longer depends on the system WebView
+- Added a liquid glass effect
+- Clicking a system notification jumps to its feed
+- Settings › Notifications now explains the macOS code-signing requirement
+
+### Bug Fixes
+- Fixed the occasional "cannot change the thread mode after it has been set" toast on Windows
+- Installed fonts now show their font names
+- Fixed the macOS unread Dock badge not being restored on startup
+
+### Improvements
+- Visual details aligned with the previous design
+- Reorganised message catalogs and business services, and removed the frontend project
+
+### 新增
+- 全面遷移到原生介面，不再依賴系統 WebView
+- 新增液態玻璃效果
+- 點擊系統通知直接定位到對應訂閱源
+- 設定 › 通知新增 macOS 簽章說明
+
+### 修復
+- 修復 Windows 偶發「無法在設定執行緒模式後對其加以變更」提示
+- 已下載字型改為顯示字型名稱
+- 修復 macOS 啟動後 Dock 未讀標記未還原的問題
+
+### 優化
+- 視覺細節與舊版對齊
+- 重新組織語言檔與業務服務程式碼，移除前端專案
+
 ## 0.9.0
 
 #### 2026-11-07
