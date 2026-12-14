@@ -57,6 +57,7 @@
     "installingFont": "Installing {{name}}",
     "installedFont": "Installed {{name}}",
     "toggleSidebar": "Toggle sidebar",
+    "backToTop": "Back to top",
     "search": "Search",
     "clearHistoryPrompt": "Clear recent searches?",
     "historyCleared": "Recent searches cleared",

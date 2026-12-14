@@ -8,10 +8,15 @@ import (
 	"time"
 
 	"github.com/clip-rss/clip/internal/store"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 )
 
 var articleFilters = [...]string{"all", "unread", "read", "starred", "hasNote", "today"}
+
+// articleBackToTopOffset is how far the list scrolls before the floating
+// back-to-top button shows. A few rows keep short lists free of the button.
+const articleBackToTopOffset float32 = 320
 
 func (v *runtimeView) sortedItems() []store.Item {
 	items := append([]store.Item(nil), v.items...)
@@ -209,13 +214,34 @@ func (v *runtimeView) articleList(c *ui.Context) {
 					ui.Icon(c, noteIcon).Absolute().Right(12).Top(8).Width(14).Height(14).TextColor(c.Theme().TextMuted).Label(v.text("note.title")).Tooltip(v.text("note.title"))
 				}
 			})
-		}).Fill()
+		}).Fill().TrackScroll(&v.articleScroll)
 		if glassBar {
 			// Keep rows scrolling under the floating glass toolbar, exactly as
 			// the reader scroller does, so its material refracts the content.
 			const glassBarHeight = shellToolbarHeight + 8
 			list.Absolute().Top(0).Bottom(0).Left(0).Right(0).Padding(shellToolbarHeight, 0, 0).ScrollbarInsets(glassBarHeight, 0, 0)
 		}
+		v.articleBackToTop(c)
+	})
+}
+
+// articleBackToTop floats a glass button over the list once the rows have
+// scrolled a few rows down, so returning to the newest articles takes one
+// click from anywhere below.
+func (v *runtimeView) articleBackToTop(c *ui.Context) {
+	if v.articleScroll.Y < articleBackToTopOffset {
+		return
+	}
+	label := v.text("native.backToTop")
+	ui.Row(c.Key("article-back-to-top")).Absolute().Right(16).Bottom(16).ZIndex(2).
+		Transition(shellFadeMotion()).Children(func() {
+		button := toolbarButtonBase(c.Key("article-back-to-top-button")).Size(40, 40)
+		// Same material as the reader column's top toolbar: Clear, not the
+		// Regular glass used by compact controls.
+		styleShellGlassButton(c, button, v.glassMaterial(glass.Glass{Style: glass.Clear})).Label(label).Tooltip(label).
+			OnClick(func() { v.articleScroll.ScrollTo(0, 0, ui.Smooth) }).Children(func() {
+			ui.Icon(c, arrowUpIcon).Size(16, 16)
+		})
 	})
 }
 

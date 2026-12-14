@@ -106,6 +106,7 @@ type runtimeView struct {
 	fonts                 []api.FontDef
 	items                 []store.Item
 	articleListState      ui.ListState
+	articleScroll         ui.ScrollState
 	selected              *store.Item
 	feedID                int64
 	query, note, status   string

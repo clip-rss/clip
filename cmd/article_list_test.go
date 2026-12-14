@@ -158,6 +158,50 @@ func TestArticleListProgressiveBlurTracksScrollAndPreservesToolbar(t *testing.T)
 	}
 }
 
+func TestArticleListBackToTopAppearsOnScrollAndGlidesHome(t *testing.T) {
+	view := &runtimeView{settings: store.Settings{Language: "en", LiquidGlass: true}}
+	for i := 0; i < 40; i++ {
+		view.items = append(view.items, store.Item{ID: int64(i + 1), Title: fmt.Sprintf("Article %04d", i),
+			Summary: "Variable height summary", PublishedAt: time.Unix(int64(40-i), 0)})
+	}
+	tt := ui.NewTester(view.articleList, 380, 600)
+	label := view.text("native.backToTop")
+	if _, ok := tt.AccessByRole(ui.RoleButton, label); ok {
+		t.Fatal("back-to-top button shown at the top of the list")
+	}
+	tt.Scroll(190, 400, 0, 900)
+	for i := 0; i < 5; i++ {
+		tt.Frame()
+	}
+	if view.articleScroll.Y < articleBackToTopOffset {
+		t.Fatalf("list scrolled to %v DIP, want at least %v", view.articleScroll.Y, articleBackToTopOffset)
+	}
+	button, ok := tt.AccessByRole(ui.RoleButton, label)
+	if !ok {
+		t.Fatal("back-to-top button missing after scrolling")
+	}
+	if right, bottom := 380-button.Bounds.X-button.Bounds.W, 600-button.Bounds.Y-button.Bounds.H; right != 16 || bottom != 16 {
+		t.Fatalf("button is %v/%v DIP from the bottom-right, want 16/16: %+v", right, bottom, button.Bounds)
+	}
+	x, y := button.Bounds.X+button.Bounds.W/2, button.Bounds.Y+button.Bounds.H/2
+	tt.Move(x, y)
+	tt.Advance(700 * time.Millisecond)
+	if !slices.ContainsFunc(tt.AccessAll(), func(node ui.AccessInfo) bool { return node.Role == ui.RoleTooltip }) {
+		t.Fatal("hovering the back-to-top button shows no tooltip")
+	}
+	tt.ClickAt(x, y)
+	for i := 0; i < 90; i++ {
+		tt.Advance(16 * time.Millisecond)
+		tt.Frame()
+	}
+	if view.articleScroll.Y > 1 {
+		t.Fatalf("list rests at %v DIP after returning to the top", view.articleScroll.Y)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, label); ok {
+		t.Fatal("back-to-top button stayed after returning to the top")
+	}
+}
+
 func TestArticleSortPreservesResultsAndStableTies(t *testing.T) {
 	v := &runtimeView{items: []store.Item{
 		{ID: 1, PublishedAt: time.Unix(1, 0)},

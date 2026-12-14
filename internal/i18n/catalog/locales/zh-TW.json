@@ -57,6 +57,7 @@
     "installingFont": "正在安裝 {{name}}",
     "installedFont": "已安裝 {{name}}",
     "toggleSidebar": "切換側欄",
+    "backToTop": "回到頂部",
     "search": "搜尋",
     "clearHistoryPrompt": "清空最近搜尋記錄？",
     "historyCleared": "已清空搜尋記錄",
