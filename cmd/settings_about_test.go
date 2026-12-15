@@ -35,7 +35,7 @@ func TestAboutContentIsCenteredAndLinksStayOnOneLine(t *testing.T) {
 			body, _ := tt.AccessByRole(ui.RoleScroll, v.text("settings.tabs.about"))
 			copyright, _ := tt.AccessByRole(ui.RoleText, v.text("settings.about.copyright"))
 			center := (logo.Bounds.Y + copyright.Bounds.Y + copyright.Bounds.H) / 2
-			if math.Abs(float64(center-(body.Bounds.Y+body.Bounds.H/2))) > 1 || math.Abs(float64(logo.Bounds.X+logo.Bounds.W/2-450)) > 1 {
+			if math.Abs(float64(center-(body.Bounds.Y+body.Bounds.H/2))) > 1 || math.Abs(float64(logo.Bounds.X+logo.Bounds.W/2-(body.Bounds.X+body.Bounds.W/2))) > 1 {
 				t.Fatalf("summary is not centered: logo=%+v copyright=%+v viewport=%+v", logo.Bounds, copyright.Bounds, body.Bounds)
 			}
 			if !tt.HasText("v0.9.0") || !tt.HasText(v.text("settings.about.desc")) {
@@ -44,7 +44,7 @@ func TestAboutContentIsCenteredAndLinksStayOnOneLine(t *testing.T) {
 			var y float32
 			for i, key := range []string{"settings.about.links.sourceCode", "settings.about.links.reportBug", "settings.about.links.license", "native.viewChangelog"} {
 				link, ok := tt.AccessByRole(ui.RoleButton, v.text(key))
-				if !ok || link.Bounds.X < 24 || link.Bounds.X+link.Bounds.W > 876 {
+				if !ok || link.Bounds.X < body.Bounds.X+24 || link.Bounds.X+link.Bounds.W > body.Bounds.X+body.Bounds.W-24 {
 					t.Fatalf("link is missing or clipped: %s %+v", key, link)
 				}
 				if i > 0 && link.Bounds.Y != y {

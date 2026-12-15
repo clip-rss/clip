@@ -126,49 +126,65 @@ func (v *runtimeView) settingsOperation(action string, work func(context.Context
 	})
 }
 
+// settingsSidebarWidth is the room the settings pages keep on the left.
+const settingsSidebarWidth float32 = 200
+
 func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 	v.initializeSettingsPage()
+	s := &v.settingsPage
+	if s.tab == "" {
+		s.tab = "general"
+	}
+	tab := s.tab
 	ui.Column(c.Key("settings-page")).Fill().MinHeight(0).Children(func() {
-		ui.Column(c.Key("settings-header")).FillWidth().Shrink(0).Padding(20, 24, 20).Gap(12).Children(func() {
+		ui.Row(c.Key("settings-body")).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			v.settingsTabs(c)
-		})
-		tab := v.settingsPage.tab
-		if tab == "" {
-			tab = "general"
-		}
-		scroll := ui.Scroll(c.Key("settings-content/" + tab)).FillWidth().Grow(1).MinHeight(0).Label(v.text("settings.tabs." + tab))
-		scroll.Children(func() {
-			body := ui.Column(c).FillWidth().Padding(0, 24, 20).Gap(12)
-			if tab == "about" {
-				// Scroll children have unbounded height, so use the viewport's
-				// measured height to center the summary while retaining scrolling.
-				height := scroll.Bounds().H
-				body.Padding(20, 24).MinHeight(height).Justify(ui.Center)
-				if height == 0 {
-					c.Invalidate()
-				}
-			}
-			body.Children(func() { v.settingsContent(c) })
+			ui.Divider(c)
+			ui.Column(c.Key("settings-main")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+				scroll := ui.Scroll(c.Key("settings-content/" + tab)).FillWidth().Grow(1).MinHeight(0).Label(v.text("settings.tabs." + tab))
+				scroll.Children(func() {
+					body := ui.Column(c).FillWidth().Padding(20, 24).Gap(12)
+					if tab == "about" {
+						// Scroll children have unbounded height, so use the viewport's
+						// measured height to center the summary while retaining scrolling.
+						height := scroll.Bounds().H
+						body.MinHeight(height).Justify(ui.Center)
+						if height == 0 {
+							c.Invalidate()
+						}
+					}
+					body.Children(func() { v.settingsContent(c) })
+				})
+			})
 		})
 	})
 	v.changelogDialog(c)
 	v.renderSettingsFeedback(c)
 }
 
+// settingsTabs lists the settings pages on the left. It is MyGo's Sidebar, so
+// the pointer, the arrows, Home, End and typing choose a page, and assistive
+// technology reads a tree. The chosen page takes the accent color of the
+// selected theme: the sidebar grays it while it has no focus, which in a
+// settings window would not follow the theme.
 func (v *runtimeView) settingsTabs(c *ui.Context) {
 	s := &v.settingsPage
-	tabs := []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"}
-	labels := make([]string, len(tabs))
-	selected := 0
-	for i, tab := range tabs {
-		labels[i] = v.text("settings.tabs." + tab)
-		if s.tab == tab {
-			selected = i
-		}
+	if s.tab == "" {
+		s.tab = "general"
 	}
-	v.shellSegmented(c.Key("settings-tabs"), &selected, c.Theme().Space(2), labels...).AlignSelf(ui.Center).Wrap().Label(v.text("settings.title")).OnChange(func() {
-		s.tab, s.confirmAction, s.confirmID = tabs[selected], "", ""
-	})
+	theme := c.Theme()
+	tabs := []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"}
+	bar := ui.Sidebar(c.Key("settings-tabs"), &s.tab, func() {
+		for _, tab := range tabs {
+			item := ui.SidebarItem(c, tab, nil, v.text("settings.tabs."+tab))
+			if tab == s.tab {
+				item.Background(theme.Accent).TextColor(theme.AccentText)
+			}
+		}
+	}).Width(settingsSidebarWidth).FillHeight().Label(v.text("settings.title"))
+	if bar.Changed() {
+		s.confirmAction, s.confirmID = "", ""
+	}
 }
 
 func (v *runtimeView) settingsContent(c *ui.Context) {

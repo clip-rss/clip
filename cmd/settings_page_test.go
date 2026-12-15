@@ -376,99 +376,91 @@ func TestNativeSettingsAllTabsHaveTranslatedControls(t *testing.T) {
 	}
 }
 
-func TestSettingsSegmentsSwitchByClickAndKeyboardAtMinimumWidth(t *testing.T) {
+func TestSettingsTabsSwitchByClickAndKeyboard(t *testing.T) {
 	v, _ := actionFixture(t)
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		v.settings.Language, v.settingsPage.tab = language, "general"
-		tt := ui.NewTester(v.nativeSettingsFields, 472, 1000)
-		for _, tab := range []string{"reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about", "general"} {
+		tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
+		bar, ok := tt.AccessByRole(ui.RoleTree, v.text("settings.title"))
+		if !ok {
+			t.Fatal("settings tabs missing")
+		}
+		for _, tab := range []string{"reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about", "general"} {
 			label := v.text("settings.tabs." + tab)
-			segment, ok := tt.AccessByRole(ui.RoleRadio, label)
-			if !ok || segment.Bounds.X < 0 || segment.Bounds.X+segment.Bounds.W > 472.5 {
-				t.Fatalf("segment outside minimum window content: %s/%s %+v", language, tab, segment)
+			item, ok := tt.AccessByRole(ui.RoleTreeItem, label)
+			if !ok || item.Bounds.X < bar.Bounds.X || item.Bounds.X+item.Bounds.W > bar.Bounds.X+bar.Bounds.W+0.5 {
+				t.Fatalf("tab outside sidebar: %s/%s %+v", language, tab, item.Bounds)
 			}
 			v.settingsPage.confirmAction, v.settingsPage.confirmID = "delete", "sample"
 			if err := tt.Click(label); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			selected, ok := tt.AccessByRole(ui.RoleRadio, label)
-			if v.settingsPage.tab != tab || !ok || !selected.Checked || v.settingsPage.confirmAction != "" || v.settingsPage.confirmID != "" {
-				t.Fatalf("segment did not select page or clear confirmation: %s/%s", language, tab)
+			if v.settingsPage.tab != tab || v.settingsPage.confirmAction != "" || v.settingsPage.confirmID != "" {
+				t.Fatalf("tab click did not select page or clear confirmation: %s/%s", language, tab)
 			}
 		}
-		tt.Key(0, ui.KeyRight)
+		// The arrows choose among the pages while the sidebar has the focus.
+		tt.Key(0, ui.KeyDown)
 		tt.Frame()
 		if v.settingsPage.tab != "reading" {
-			t.Fatal("right arrow did not switch settings page")
+			t.Fatal("down arrow did not switch settings page")
 		}
-		tt.Key(0, ui.KeyLeft)
+		tt.Key(0, ui.KeyUp)
 		tt.Frame()
 		if v.settingsPage.tab != "general" {
-			t.Fatal("left arrow did not switch settings page")
+			t.Fatal("up arrow did not switch settings page")
 		}
 	}
 }
 
-func TestSettingsSegmentsTrackFitsContentAfterResize(t *testing.T) {
+func TestSettingsSidebarKeepsPagesOnTheLeftWhileResizing(t *testing.T) {
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		t.Run(language, func(t *testing.T) {
 			v, _ := actionFixture(t)
 			v.settings.Language, v.settingsPage.tab = language, "about"
 			tt := ui.NewTester(func(c *ui.Context) {
 				ui.Column(c).Fill().Children(func() { v.nativeSettingsFields(c) })
-			}, 472, 1000)
-			var unwrappedWidth float32
-			for _, width := range []int{472, 632, 756, 772, 900, 1200, 632, 472} {
-				tt.SetSize(width, 1000)
-				track, ok := tt.AccessByRole(ui.RoleRadioGroup, v.text("settings.title"))
+			}, 760, 480)
+			for _, size := range [][2]int{{760, 480}, {900, 600}, {1200, 800}, {760, 480}} {
+				tt.SetSize(size[0], size[1])
+				tt.Frame()
+				bar, ok := tt.AccessByRole(ui.RoleTree, v.text("settings.title"))
 				if !ok {
-					t.Fatal("settings segment track missing")
+					t.Fatal("settings sidebar missing")
 				}
-				var previous ui.AccessInfo
-				rows := 1
-				if track.Bounds.X+track.Bounds.W > float32(width)+0.5 {
-					t.Fatalf("width %d: track exceeds window content", width)
+				if math.Abs(float64(bar.Bounds.W-settingsSidebarWidth)) > 0.5 {
+					t.Fatalf("%dx%d: sidebar is %.1f wide", size[0], size[1], bar.Bounds.W)
 				}
-				if offset := track.Bounds.X + track.Bounds.W/2 - float32(width)/2; offset < -0.5 || offset > 0.5 {
-					t.Fatalf("width %d: settings segments are %.1f px off center", width, offset)
+				body, ok := tt.AccessByRole(ui.RoleScroll, v.text("settings.tabs.about"))
+				if !ok || body.Bounds.X < bar.Bounds.X+bar.Bounds.W {
+					t.Fatalf("%dx%d: content overlaps the sidebar: %+v", size[0], size[1], body.Bounds)
 				}
-				for i, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
-					segment, ok := tt.AccessByRole(ui.RoleRadio, v.text("settings.tabs."+tab))
-					if !ok || segment.Bounds.W <= 0 || segment.Bounds.X < track.Bounds.X || segment.Bounds.X+segment.Bounds.W > track.Bounds.X+track.Bounds.W {
-						t.Fatalf("width %d: segment outside track: %s %+v", width, tab, segment)
+				lastBottom := float32(0)
+				for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
+					item, ok := tt.AccessByRole(ui.RoleTreeItem, v.text("settings.tabs."+tab))
+					if !ok || item.Bounds.X < bar.Bounds.X || item.Bounds.X+item.Bounds.W > bar.Bounds.X+bar.Bounds.W {
+						t.Fatalf("%dx%d: tab outside sidebar: %s %+v", size[0], size[1], tab, item.Bounds)
 					}
-					if i > 0 && segment.Bounds.Y > previous.Bounds.Y+0.5 {
-						rows++
-					} else if i > 0 && segment.Bounds.X < previous.Bounds.X+previous.Bounds.W {
-						t.Fatalf("width %d: segments overlap", width)
-					}
-					previous = segment
+					lastBottom = max(lastBottom, item.Bounds.Y+item.Bounds.H)
 				}
-				if rows == 1 {
-					gap := track.Bounds.X + track.Bounds.W - previous.Bounds.X - previous.Bounds.W
-					if gap < 0 || gap > 4 {
-						t.Fatalf("width %d: %.1f px of empty track after last segment", width, gap)
-					}
-					if unwrappedWidth != 0 && track.Bounds.W != unwrappedWidth {
-						t.Fatalf("width %d: unwrapped track grew from %.1f to %.1f", width, unwrappedWidth, track.Bounds.W)
-					}
-					unwrappedWidth = track.Bounds.W
+				if lastBottom > bar.Bounds.Y+bar.Bounds.H+0.5 {
+					t.Fatalf("%dx%d: tabs overflow the sidebar: %.1f > %.1f", size[0], size[1], lastBottom, bar.Bounds.Y+bar.Bounds.H)
 				}
-				if !previous.Checked || v.settingsPage.tab != "about" {
+				if v.settingsPage.tab != "about" {
 					t.Fatal("resize lost the selected page")
 				}
-				if width == 472 && rows < 2 {
-					t.Fatal("minimum width no longer wraps settings segments")
-				}
-				// Clicking the last segment and using arrows must survive resizing.
-				tt.ClickAt(previous.Bounds.X+previous.Bounds.W-6, previous.Bounds.Y+previous.Bounds.H/2)
-				tt.Key(0, ui.KeyLeft)
+				// The arrows must survive resizing too. Clicking another page
+				// first gives the sidebar the focus.
+				general, _ := tt.AccessByRole(ui.RoleTreeItem, v.text("settings.tabs.general"))
+				tt.ClickAt(general.Bounds.X+general.Bounds.W/2, general.Bounds.Y+general.Bounds.H/2)
+				tt.Key(0, ui.KeyDown)
 				tt.Frame()
-				if v.settingsPage.tab != "shortcuts" {
-					t.Fatal("resized segment lost keyboard navigation")
+				if v.settingsPage.tab != "reading" {
+					t.Fatal("resized sidebar lost keyboard navigation")
 				}
-				tt.Key(0, ui.KeyRight)
+				about, _ := tt.AccessByRole(ui.RoleTreeItem, v.text("settings.tabs.about"))
+				tt.ClickAt(about.Bounds.X+about.Bounds.W/2, about.Bounds.Y+about.Bounds.H/2)
 				tt.Frame()
 			}
 		})
@@ -598,7 +590,7 @@ func TestFontProgressIgnoresCanceledAndDifferentFamilies(t *testing.T) {
 func TestAboutBrowserFailureIsVisible(t *testing.T) {
 	v, _ := actionFixture(t)
 	v.settingsPage.tab = "about"
-	tt := ui.NewTester(v.nativeSettingsFields, 640, 700)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 700)
 	tt.FailOpenURL(errors.New("browser unavailable"))
 	clickSettingsButton(t, tt, v.text("settings.about.links.reportBug"))
 	if v.settingsPage.error == "" {
@@ -668,12 +660,13 @@ func TestSettingsRowsAndLanguageMenuAcrossLanguagesAndZoom(t *testing.T) {
 	}
 }
 
-func TestSettingsTabsFitOnOneRow(t *testing.T) {
+func TestSettingsTabsFitTheSidebar(t *testing.T) {
 	options := childWindowOptions("toolbar.settings")
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		t.Run(language, func(t *testing.T) {
 			view := &runtimeView{settings: store.DefaultSettings()}
 			view.settings.Language = language
+			view.settingsPage.tab = "general"
 			tt := ui.NewTester(func(c *ui.Context) {
 				theme := view.shellTheme("light", false)
 				view.applyWindowPreferences(c, &theme)
@@ -682,17 +675,23 @@ func TestSettingsTabsFitOnOneRow(t *testing.T) {
 					view.nativeSettingsFields(c)
 				})
 			}, options.Width, options.Height)
-			general, ok := tt.AccessByRole(ui.RoleRadio, view.text("settings.tabs.general"))
+			bar, ok := tt.AccessByRole(ui.RoleTree, view.text("settings.title"))
 			if !ok {
-				t.Fatal("general tab missing")
+				t.Fatal("settings sidebar missing")
 			}
-			right := float32(0)
+			previousBottom := bar.Bounds.Y
 			for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
-				item, ok := tt.AccessByRole(ui.RoleRadio, view.text("settings.tabs."+tab))
-				if !ok || item.Bounds.Y != general.Bounds.Y || item.Bounds.X < right || item.Bounds.X+item.Bounds.W > float32(options.Width) {
-					t.Fatalf("%s tab does not fit in the first row: %+v (found=%t)", tab, item.Bounds, ok)
+				item, ok := tt.AccessByRole(ui.RoleTreeItem, view.text("settings.tabs."+tab))
+				if !ok || item.Bounds.X < bar.Bounds.X || item.Bounds.X+item.Bounds.W > bar.Bounds.X+bar.Bounds.W+0.5 {
+					t.Fatalf("%s tab does not fit the sidebar: %+v (found=%t)", tab, item.Bounds, ok)
 				}
-				right = item.Bounds.X + item.Bounds.W
+				if item.Bounds.Y < previousBottom-0.5 {
+					t.Fatalf("%s tab is not stacked below the previous one: %+v", tab, item.Bounds)
+				}
+				previousBottom = item.Bounds.Y + item.Bounds.H
+			}
+			if previousBottom > bar.Bounds.Y+bar.Bounds.H+0.5 {
+				t.Fatalf("tabs overflow the sidebar: %.1f > %.1f", previousBottom, bar.Bounds.Y+bar.Bounds.H)
 			}
 		})
 	}
@@ -712,12 +711,12 @@ func TestSettingsTabsStayFixedWhileContentScrolls(t *testing.T) {
 							childWindowContent(c, "toolbar.settings", v.nativeSettingsFields)
 						})
 					}, 900, 600)
-					header, ok := tt.AccessByRole(ui.RoleRadioGroup, v.text("settings.title"))
+					bar, ok := tt.AccessByRole(ui.RoleTree, v.text("settings.title"))
 					if !ok {
 						t.Fatal("settings tabs missing")
 					}
 					body, ok := tt.AccessByRole(ui.RoleScroll, v.text("settings.tabs."+tab))
-					if !ok || body.Bounds.Y < header.Bounds.Y+header.Bounds.H {
+					if !ok || body.Bounds.X < bar.Bounds.X+bar.Bounds.W {
 						t.Fatal("scrolling content overlaps settings tabs")
 					}
 					before := append([]byte(nil), tt.Image().Pix...)
@@ -726,17 +725,17 @@ func TestSettingsTabsStayFixedWhileContentScrolls(t *testing.T) {
 					if bytes.Equal(before, tt.Image().Pix) {
 						t.Fatal("long settings page did not scroll")
 					}
-					after, ok := tt.AccessByRole(ui.RoleRadioGroup, v.text("settings.title"))
-					if !ok || after.Bounds != header.Bounds || v.settingsPage.tab != tab {
+					after, ok := tt.AccessByRole(ui.RoleTree, v.text("settings.title"))
+					if !ok || after.Bounds != bar.Bounds || v.settingsPage.tab != tab {
 						t.Fatal("scrolling moved the settings tabs or changed selection")
 					}
-					general, ok := tt.AccessByRole(ui.RoleRadio, v.text("settings.tabs.general"))
+					general, ok := tt.AccessByRole(ui.RoleTreeItem, v.text("settings.tabs.general"))
 					if !ok {
 						t.Fatal("general tab disappeared after scrolling")
 					}
 					tt.ClickAt(general.Bounds.X+general.Bounds.W/2, general.Bounds.Y+general.Bounds.H/2)
 					menu, ok := tt.AccessByRole(ui.RoleMenuButton, v.text("settings.general.language"))
-					if !ok || v.settingsPage.tab != "general" || menu.Bounds.Y < header.Bounds.Y+header.Bounds.H || menu.Bounds.Y+menu.Bounds.H > 600 {
+					if !ok || v.settingsPage.tab != "general" || menu.Bounds.X < bar.Bounds.X+bar.Bounds.W || menu.Bounds.Y+menu.Bounds.H > 600 {
 						t.Fatal("switching tabs inherited the previous page scroll offset")
 					}
 				})

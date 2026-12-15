@@ -84,11 +84,11 @@ func childWindowOptions(titleKey string) mygo.WindowOptions {
 	}
 	switch titleKey {
 	case "toolbar.settings":
-		options.Width, options.Height = 900, 600
-		options.MinWidth, options.MaxWidth = 900, 900
-		options.MinHeight, options.MaxHeight = 600, 600
-		options.DisableResize, options.DisableMinimize, options.DisableMaximize = true, true, true
-		options.DisableFullScreen = true
+		// Opens at its minimum size and grows with the window; the sidebar
+		// keeps its width and the settings column widens.
+		options.MinWidth, options.MinHeight = 760, 480
+		options.Width, options.Height = options.MinWidth, options.MinHeight
+		options.DisableMinimize, options.DisableMaximize, options.DisableFullScreen = true, true, true
 	case "native.remoteOPMLTitle":
 		options.Width, options.Height = 600, 380
 		options.MinHeight = 320
