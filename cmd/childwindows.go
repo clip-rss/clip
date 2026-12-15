@@ -195,13 +195,16 @@ func (w *childWindows) close() {
 	}
 }
 
+// childWindowTitleBar draws the title in the window's default text style: the
+// system font at the theme's text size and weight, like the rest of the
+// window chrome, rather than a headline treatment of its own.
 func childWindowTitleBar(c *ui.Context, title string) {
 	bar := c.TitleBar()
 	height := cmp.Or(max(bar.Height, bar.Bottom), 32)
 	ui.Row(c).FillWidth().MinHeight(height).Shrink(0).
 		Padding(0, bar.Right+12, 0, bar.Left+16).AlignItems(ui.Center).
 		Background(c.Theme().Surface).DragWindow().Children(func() {
-		ui.Text(c, title).Grow(1).FontSize(16).FontWeight(600).SingleLine()
+		ui.Text(c, title).Grow(1).SingleLine()
 	})
 }
 

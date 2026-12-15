@@ -406,7 +406,7 @@ func TestNativeFontLibraryReviewImages(t *testing.T) {
 				theme := shellTheme(themeName, false)
 				c.SetTheme(&theme)
 				ui.Column(c).Fill().Background(theme.Background).Children(func() {
-					ui.Row(c).FillWidth().Height(48).Padding(8, 16).Background(theme.Surface).Children(func() { ui.Text(c, v.text("settings.fonts.title")).FontSize(16).Bold() })
+					ui.Row(c).FillWidth().Height(48).Padding(8, 16).Background(theme.Surface).Children(func() { ui.Text(c, v.text("settings.fonts.title")) })
 					childWindowContent(c, "settings.fonts.title", v.fontLibraryControls)
 				})
 			}, 680, 600)

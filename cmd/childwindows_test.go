@@ -57,6 +57,29 @@ func TestChildWindowTitleBarFollowsNativeHeight(t *testing.T) {
 	}
 }
 
+// The title is window chrome, not a headline: it takes the theme's text size
+// and the system font like every other label instead of its own 16 DIP
+// semibold treatment.
+func TestChildWindowTitleUsesDefaultTextStyle(t *testing.T) {
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			childWindowTitleBar(c, "Window title")
+			ui.Text(c, "Default body")
+		})
+	}, 600, 400)
+	title, found := tt.Find("Window title")
+	if !found {
+		t.Fatal("title missing")
+	}
+	body, found := tt.Find("Default body")
+	if !found {
+		t.Fatal("body missing")
+	}
+	if title.H != body.H {
+		t.Fatalf("title height %v differs from default text height %v", title.H, body.H)
+	}
+}
+
 func TestSettingsAndFontEntryRouteToNativeChildren(t *testing.T) {
 	v := &runtimeView{settings: store.DefaultSettings()}
 	settings, fonts := 0, 0

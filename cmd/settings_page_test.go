@@ -42,7 +42,7 @@ func TestNativeSettingsReviewImages(t *testing.T) {
 					theme := shellTheme(name, false)
 					c.SetTheme(&theme)
 					ui.Column(c).Fill().Background(theme.Background).Children(func() {
-						ui.Row(c).FillWidth().Height(48).Padding(8, 16).Background(theme.Surface).Children(func() { ui.Text(c, v.text("toolbar.settings")).FontSize(16).Bold() })
+						ui.Row(c).FillWidth().Height(48).Padding(8, 16).Background(theme.Surface).Children(func() { ui.Text(c, v.text("toolbar.settings")) })
 						childWindowContent(c, "toolbar.settings", v.nativeSettingsFields)
 					})
 				}, 900, 600)
