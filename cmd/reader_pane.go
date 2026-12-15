@@ -58,6 +58,7 @@ func (v *runtimeView) readerPane(c *ui.Context) {
 							Padding(24, 24, 64).Selectable().FontSize(16).LineHeight(1.8)
 						article.Children(func() {
 							v.readerArticleHeader(c)
+							v.aiSummaryCard(c)
 							size, line, _, font := v.readerTypography()
 							ui.Column(c).FillWidth().Gap(size).Font(font).FontSize(size).LineHeight(line).
 								Children(func() { v.readerBlocks(c, v.reader.blocks, "body") })

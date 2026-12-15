@@ -29,7 +29,7 @@ func TestSettingsOPMLMenuRoutesLocalFileAndRemoteWindow(t *testing.T) {
 				return "", nil
 			}
 			v.showRemoteOPMLWindow = func() { remote++ }
-			tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+			tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 			if tt.HasText(v.text("settings.data.importUrlLabel")) || tt.HasText(v.text("settings.data.importUrlDesc")) {
 				t.Fatal("remote URL remains in data settings")
 			}
@@ -61,7 +61,7 @@ func TestSettingsOPMLMenuImportsLocalFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.importSource = func(string) (string, error) { return path, nil }
-	tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 	menu, _ := tt.AccessByRole(ui.RoleMenuButton, v.text("settings.data.import"))
 	tt.ClickAt(menu.Bounds.X+menu.Bounds.W/2, menu.Bounds.Y+menu.Bounds.H/2)
 	if err := tt.ChooseMenuItem(v.text("settings.data.importLocal")); err != nil {

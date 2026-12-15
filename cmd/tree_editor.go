@@ -167,6 +167,7 @@ func (v *runtimeView) clearArticle() {
 	}
 	v.selected, v.note = nil, ""
 	v.reader = readerDocument{}
+	v.resetAISummary()
 	v.showSummary, v.noteOpen, v.typographyOpen = false, false, false
 	v.selectionLoading, v.fullLoading, v.interactions.focusMode = false, false, false
 }

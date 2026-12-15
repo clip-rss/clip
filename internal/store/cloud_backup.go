@@ -40,6 +40,11 @@ func (s *Store) BackupForCloud(dest string) (int, error) {
 	if _, err := db.Exec(`DELETE FROM settings`); err != nil {
 		return 0, fmt.Errorf("failed to remove local settings from cloud backup: %w", err)
 	}
+	// AI 摘要是可再生产物：不进云端快照，既避免备份体积膨胀，也避免把用户
+	// 的正文副本随云盘扩散到另一台设备。删除后下次打开文章重新生成即可。
+	if _, err := db.Exec(`DELETE FROM item_summaries`); err != nil {
+		return 0, fmt.Errorf("failed to remove item summaries from cloud backup: %w", err)
+	}
 	// DELETE 不会保证旧值从空闲页消失；再次 VACUUM 才能真正清掉凭据密文。
 	if _, err := db.Exec(`VACUUM`); err != nil {
 		return 0, fmt.Errorf("failed to compact cloud backup: %w", err)

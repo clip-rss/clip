@@ -27,7 +27,7 @@ func TestNativeFrameworkOverridesShareCatalogs(t *testing.T) {
 
 func TestBackendCatalogParityAndIndependentCopies(t *testing.T) {
 	english := BackendMessages("en")
-	if len(english) != 85 {
+	if len(english) != 97 {
 		t.Fatalf("backend migration lost messages: %d", len(english))
 	}
 	for _, language := range []string{"zh", "zh-TW"} {

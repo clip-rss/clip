@@ -43,6 +43,8 @@ type settingsPageState struct {
 	changelogOptions          *markdown.Options
 	noticeHelpOpen            bool
 	noticeHelpDismissed       bool
+	ai                        api.SummaryConfigInput
+	aiHasKey                  bool
 	cache                     store.CacheStats
 	progress                  float64
 	progressLabel             string
@@ -67,6 +69,12 @@ func (v *runtimeView) initializeSettingsPage() {
 	} else {
 		v.setSettingsError(err.Error())
 	}
+	if cfg, err := v.services.Business.Summary.GetSummaryConfig(); err == nil {
+		s.ai = api.SummaryConfigInput{BaseURL: cfg.BaseURL, Model: cfg.Model, Language: cfg.Language, MaxChars: cfg.MaxChars}
+		s.aiHasKey = cfg.HasAPIKey
+	} else {
+		v.setSettingsError(err.Error())
+	}
 	if cfg, err := v.services.Business.OPMLBackup.GetOPMLBackupConfig(); err == nil {
 		s.retention = float64(cfg.Retention)
 	}
@@ -83,6 +91,7 @@ func (v *runtimeView) closeSettingsPage() {
 	v.settingsPage.busy = false
 	v.settingsPage.action = ""
 	v.settingsPage.webdav.Password = ""
+	v.settingsPage.ai.APIKey = ""
 	v.settingsPage.confirmAction, v.settingsPage.confirmID = "", ""
 	v.setSettingsMessage(feedbackMessage{})
 }
@@ -148,7 +157,7 @@ func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 
 func (v *runtimeView) settingsTabs(c *ui.Context) {
 	s := &v.settingsPage
-	tabs := []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"}
+	tabs := []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"}
 	labels := make([]string, len(tabs))
 	selected := 0
 	for i, tab := range tabs {
@@ -243,6 +252,8 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 		v.settingsBackup(c)
 	case "data":
 		v.settingsData(c)
+	case "ai":
+		v.settingsAI(c)
 	case "shortcuts":
 		v.settingsShortcuts(c)
 	case "about":

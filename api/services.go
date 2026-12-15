@@ -9,6 +9,7 @@ import (
 	"github.com/clip-rss/clip/internal/scheduler"
 	"github.com/clip-rss/clip/internal/secret"
 	"github.com/clip-rss/clip/internal/store"
+	"github.com/clip-rss/clip/internal/summary"
 )
 
 // ServiceGraph contains business APIs shared by both application entries.
@@ -23,6 +24,7 @@ type ServiceGraph struct {
 	OPMLBackup *OPMLBackupService
 	Fonts      *FontService
 	System     *SystemService
+	Summary    *SummaryService
 }
 
 type ServicePlatforms struct {
@@ -78,6 +80,9 @@ func AssembleServices(st *store.Store, ft *fetcher.Fetcher, sch *scheduler.Sched
 	g.Settings.ctx = options.Context
 	g.OPMLBackup = NewOPMLBackupService(st, g.WebDAV, g.OPML)
 	g.OPMLBackup.ctx = options.Context
+	// AI 摘要通过共享抓取客户端发出 POST，自动继承用户代理与共享 Transport。
+	g.Summary = NewSummaryService(st, &summary.OpenAICompatible{Client: ft.Client()}, cipher)
+	g.Summary.ctx = options.Context
 	return g
 }
 
@@ -101,5 +106,6 @@ func StopServices(g *ServiceGraph) {
 		StopItemRequests(g.Items)
 		StopFontRequests(g.Fonts)
 		StopOPMLBackup(g.OPMLBackup)
+		StopSummaryRequests(g.Summary)
 	}
 }

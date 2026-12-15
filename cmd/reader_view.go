@@ -85,6 +85,7 @@ type runtimeView struct {
 	fontDirectory         string
 	readerFonts           []readerFont
 	showSummary           bool
+	ai                    aiSummaryState
 	noteOpen              bool
 	noteError             string
 	typographyOpen        bool
@@ -146,6 +147,7 @@ func newRuntimeView(services *clipruntime.Services) (*runtimeView, error) {
 		return nil, err
 	}
 	v.reloadCounts()
+	v.refreshSummaryConfig()
 	return v, nil
 }
 

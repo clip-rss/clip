@@ -26,7 +26,7 @@ func TestAboutContentIsCenteredAndLinksStayOnOneLine(t *testing.T) {
 			v, _ := actionFixture(t)
 			v.settings.Language, v.settingsPage.tab = language, "about"
 			v.services.Business.System.AppVersion = "0.9.0"
-			tt := ui.NewTester(v.nativeSettingsFields, 820, 552)
+			tt := ui.NewTester(v.nativeSettingsFields, 900, 552)
 			tt.Frame()
 			logo, ok := tt.AccessByRole(ui.RoleImage, "Clip")
 			if !ok || logo.Bounds.W != 128 || logo.Bounds.H != 128 {
@@ -35,7 +35,7 @@ func TestAboutContentIsCenteredAndLinksStayOnOneLine(t *testing.T) {
 			body, _ := tt.AccessByRole(ui.RoleScroll, v.text("settings.tabs.about"))
 			copyright, _ := tt.AccessByRole(ui.RoleText, v.text("settings.about.copyright"))
 			center := (logo.Bounds.Y + copyright.Bounds.Y + copyright.Bounds.H) / 2
-			if math.Abs(float64(center-(body.Bounds.Y+body.Bounds.H/2))) > 1 || math.Abs(float64(logo.Bounds.X+logo.Bounds.W/2-410)) > 1 {
+			if math.Abs(float64(center-(body.Bounds.Y+body.Bounds.H/2))) > 1 || math.Abs(float64(logo.Bounds.X+logo.Bounds.W/2-450)) > 1 {
 				t.Fatalf("summary is not centered: logo=%+v copyright=%+v viewport=%+v", logo.Bounds, copyright.Bounds, body.Bounds)
 			}
 			if !tt.HasText("v0.9.0") || !tt.HasText(v.text("settings.about.desc")) {
@@ -44,7 +44,7 @@ func TestAboutContentIsCenteredAndLinksStayOnOneLine(t *testing.T) {
 			var y float32
 			for i, key := range []string{"settings.about.links.sourceCode", "settings.about.links.reportBug", "settings.about.links.license", "native.viewChangelog"} {
 				link, ok := tt.AccessByRole(ui.RoleButton, v.text(key))
-				if !ok || link.Bounds.X < 24 || link.Bounds.X+link.Bounds.W > 796 {
+				if !ok || link.Bounds.X < 24 || link.Bounds.X+link.Bounds.W > 876 {
 					t.Fatalf("link is missing or clipped: %s %+v", key, link)
 				}
 				if i > 0 && link.Bounds.Y != y {
@@ -73,7 +73,7 @@ func TestChangelogOpensModalAndRendersMarkdown(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) {
 		v.nativeSettingsFields(c)
 		c.OnWindowShortcut(0, ui.KeyEscape, func() { settingsClosed = true })
-	}, 820, 552)
+	}, 900, 552)
 	clickSettingsButton(t, tt, v.text("native.viewChangelog"))
 	if !v.settingsPage.changelogOpen || !v.settingsPage.busy || len(tt.OpenedURLs()) != 0 {
 		t.Fatal("changelog did not open as a loading modal")
@@ -138,7 +138,7 @@ func TestClosingChangelogRejectsQueuedResult(t *testing.T) {
 func TestChangelogFailureCanRetry(t *testing.T) {
 	v, next := actionFixture(t)
 	v.settingsPage.tab = "about"
-	tt := ui.NewTester(v.nativeSettingsFields, 820, 552)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 552)
 	clickSettingsButton(t, tt, v.text("native.viewChangelog"))
 	next()
 	tt.Frame()
@@ -174,7 +174,7 @@ func TestNativeAboutReviewImages(t *testing.T) {
 				colors := shellTheme(theme, false)
 				v.applyWindowPreferences(c, &colors)
 				ui.Column(c).Fill().Background(colors.Background).Children(func() { v.nativeSettingsFields(c) })
-			}, 820, 552)
+			}, 900, 552)
 			for _, page := range []string{"about", "changelog"} {
 				v.settingsPage.changelogOpen = page == "changelog"
 				v.settingsPage.changelog = aboutChangelogSample

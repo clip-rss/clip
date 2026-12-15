@@ -84,6 +84,16 @@ func (v *runtimeView) settingsChoiceExtra(c *ui.Context, key, description, value
 		if key == "settings.general.language" {
 			label = map[string]string{"zh": "简体中文", "zh-TW": "繁體中文", "en": "English"}[item]
 		}
+		if key == "settings.ai.language" {
+			if name := map[string]string{
+				"follow": v.text("settings.ai.languageFollow"),
+				"zh-CN":  "简体中文",
+				"zh-TW":  "繁體中文",
+				"en":     "English",
+			}[item]; name != "" {
+				label = name
+			}
+		}
 		if key == "reader.settings.font" {
 			label = v.settingsFontLabel(item)
 		}

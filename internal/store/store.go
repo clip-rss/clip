@@ -397,6 +397,19 @@ CREATE TABLE IF NOT EXISTS settings (
 	value TEXT NOT NULL,
 	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- AI 摘要缓存。派生文本，随文章删除级联清理；键为配置四元组，换模型/语言/
+-- 提示词版本自然生成新行。刻意不并入 FTS：搜索仍只按标题/摘要/笔记。
+CREATE TABLE IF NOT EXISTS item_summaries (
+	item_id        INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+	provider       TEXT    NOT NULL,
+	model          TEXT    NOT NULL,
+	prompt_version INTEGER NOT NULL,
+	language       TEXT    NOT NULL,
+	text           TEXT    NOT NULL,
+	created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY (item_id, provider, model, prompt_version, language)
+);
 	`
 
 	if _, err := s.db.Exec(schema); err != nil {

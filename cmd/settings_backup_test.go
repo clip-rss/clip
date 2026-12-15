@@ -51,7 +51,7 @@ func TestCloudBackupActionsUseMessageDialogBeforeStarting(t *testing.T) {
 					}
 					return mygo.MessageResult{Button: test.button}, test.err
 				}
-				tt := ui.NewTester(v.nativeSettingsFields, 820, 1600)
+				tt := ui.NewTester(v.nativeSettingsFields, 900, 1600)
 				// Select the second row to guard against callbacks using another backup's ID.
 				var buttons []ui.AccessInfo
 				for _, button := range tt.AccessAll() {

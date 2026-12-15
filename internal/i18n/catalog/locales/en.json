@@ -264,7 +264,19 @@
       "failed": "Download failed"
     },
     "videoPlay": "Play video",
-    "videoFailed": "Video failed to load"
+    "videoFailed": "Video failed to load",
+    "ai": {
+      "action": "AI Summary",
+      "title": "AI Summary",
+      "loading": "Generating summary…",
+      "regenerate": "Regenerate",
+      "copy": "Copy summary",
+      "copied": "Summary copied",
+      "close": "Hide summary",
+      "truncated": "Content was long; only the first part was summarized",
+      "cached": "Cached result",
+      "notConfigured": "Set up AI Summary in Settings › AI Summary"
+    }
   },
   "focus": {
     "exit": "Exit Focus",
@@ -282,6 +294,7 @@
       "accessibility": "Accessibility",
       "proxy": "Proxy",
       "shortcuts": "Shortcuts",
+      "ai": "AI Summary",
       "backup": "Backup",
       "data": "Data",
       "about": "About"
@@ -339,6 +352,29 @@
       "reverted": "This font was in use; the reader has reverted to the preset font",
       "missingFontHint": "Can't find a font you like?",
       "missingFontLink": "Request it here"
+    },
+    "ai": {
+      "title": "AI Summary",
+      "baseURL": "Base URL",
+      "baseURLDesc": "OpenAI-compatible endpoint, e.g. https://api.deepseek.com/v1 or http://127.0.0.1:11434/v1",
+      "model": "Model",
+      "modelDesc": "Model name, e.g. deepseek-chat or llama3",
+      "apiKey": "API Key",
+      "apiKeyDesc": "Stored encrypted locally, like the WebDAV password; re-enter it after switching machines",
+      "apiKeyKeep": "Leave blank to keep the current key",
+      "language": "Summary language",
+      "languageDesc": "Output language for the summary",
+      "languageFollow": "Follow article",
+      "maxChars": "Max input characters",
+      "maxCharsDesc": "Longer article text is truncated before sending",
+      "test": "Test connection",
+      "testSuccess": "Connection works",
+      "save": "Save",
+      "saved": "AI summary settings saved",
+      "clear": "Clear settings",
+      "clearDesc": "Remove the base URL, model and API key",
+      "cleared": "AI summary settings cleared",
+      "privacy": "Summaries send the article text to the service you configure. Keys are protected only against the database file being taken on its own; cloud backups exclude them, so re-enter the key on a new machine."
     },
     "accessibility": {
       "title": "Accessibility",
@@ -789,6 +825,18 @@
     "fulltext.urlMissing": "This article has no original address to fetch",
     "fulltext.fetchFailed": "Failed to fetch the original page",
     "fulltext.extractFailed": "No article body could be extracted from this page",
+    "summary.notConfigured": "AI summary is not configured. Set it up in Settings › AI Summary.",
+    "summary.unavailable": "AI summary is unavailable; restart the application",
+    "summary.emptyContent": "This article has no text to summarize",
+    "summary.modelRequired": "Enter a model name",
+    "summary.baseURLRequired": "Enter a base URL",
+    "summary.baseURLInvalid": "Enter a valid HTTP or HTTPS base URL",
+    "summary.authFailed": "API key is invalid or lacks permission",
+    "summary.notFound": "The base URL or model name is incorrect",
+    "summary.rateLimited": "Rate limited or quota exceeded; try again later",
+    "summary.serverError": "The AI service returned an error; try again later",
+    "summary.timeout": "The request timed out; check the network or proxy",
+    "summary.failed": "Failed to generate the summary",
     "log.openDirFailed": "Failed to open the log folder"
   }
 }

@@ -66,7 +66,7 @@ func TestDataActionsRequireNativeDialogConfirmation(t *testing.T) {
 					}
 					return mygo.MessageResult{Button: test.button}, test.err
 				}
-				tt := ui.NewTester(v.nativeSettingsFields, 820, 1000)
+				tt := ui.NewTester(v.nativeSettingsFields, 900, 1000)
 				clickSettingsButton(t, tt, v.text(action.buttonKey))
 				tt.Frame()
 				if calls != 1 || v.settingsPage.confirmAction != "" {
@@ -142,7 +142,7 @@ func TestConfirmedDatabaseRestoreHandlesPickerCancelAndError(t *testing.T) {
 			t.Cleanup(func() { api.StopSettingsRequests(service) })
 			v.services.Business.Settings = service
 			v.showSettingsMessage = func(mygo.MessageOptions) (mygo.MessageResult, error) { return mygo.MessageResult{Button: 1}, nil }
-			tt := ui.NewTester(v.nativeSettingsFields, 820, 1000)
+			tt := ui.NewTester(v.nativeSettingsFields, 900, 1000)
 			clickSettingsButton(t, tt, v.text("settings.data.restoreBtn"))
 			next()
 			tt.Frame()

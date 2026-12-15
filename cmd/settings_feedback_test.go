@@ -19,7 +19,7 @@ func TestSettingsFeedbackDoesNotMoveControls(t *testing.T) {
 			t.Run(language+"/"+tab, func(t *testing.T) {
 				v, _ := actionFixture(t)
 				v.settings.Language, v.settingsPage.tab = language, tab
-				tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+				tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 				body, _ := tt.AccessByRole(ui.RoleScroll, v.text("settings.tabs."+tab))
 				controlKey := map[string]string{"proxy": "settings.proxy.testBtn", "backup": "settings.backup.webdav.test", "data": "settings.data.export", "about": "settings.about.links.sourceCode"}[tab]
 				before, ok := tt.AccessByRole(ui.RoleButton, v.text(controlKey))
@@ -64,7 +64,7 @@ func TestSettingsFeedbackDoesNotMoveControls(t *testing.T) {
 func TestProxyValidationAndSaveUseToast(t *testing.T) {
 	v, _ := actionFixture(t)
 	v.settingsPage.tab = "proxy"
-	tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 	clickSettingsButton(t, tt, v.text("settings.proxy.testBtn"))
 	if _, ok := tt.AccessByRole(ui.RoleAlert, v.text("settings.proxy.error")); !ok {
 		t.Fatal("invalid proxy did not show an error toast")
@@ -92,7 +92,7 @@ func TestProxyValidationAndSaveUseToast(t *testing.T) {
 func TestSettingsOperationLoadsButtonAndToastsFailureAndCancellation(t *testing.T) {
 	v, next := actionFixture(t)
 	v.settingsPage.tab = "proxy"
-	tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 	failure := errors.New("fixture proxy connection failure")
 	v.settingsOperation("settings.proxy.testBtn", func(context.Context) (feedbackMessage, error) {
 		return feedbackMessage{key: "settings.proxy.success"}, failure
@@ -158,7 +158,7 @@ func TestSettingsAsyncButtonsShowLoadingWithoutToast(t *testing.T) {
 		t.Run(test.action, func(t *testing.T) {
 			v, _ := actionFixture(t)
 			v.settingsPage.tab, v.settingsPage.action, v.settingsPage.busy = test.tab, test.action, true
-			tt := ui.NewTester(v.nativeSettingsFields, 820, 1000)
+			tt := ui.NewTester(v.nativeSettingsFields, 900, 1000)
 			loadingCount, correctButton := 0, false
 			for _, button := range tt.AccessAll() {
 				if button.Role == ui.RoleButton && button.Busy {
@@ -192,7 +192,7 @@ func TestSettingsToastReviewImages(t *testing.T) {
 	}
 	v, _ := actionFixture(t)
 	v.settings.Language, v.settingsPage.tab = "zh", "proxy"
-	tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 	for _, state := range []string{"before", "loading", "success", "error"} {
 		switch state {
 		case "loading":

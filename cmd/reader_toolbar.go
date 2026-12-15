@@ -118,6 +118,9 @@ func (v *runtimeView) readerToolbar(c *ui.Context) ui.Element {
 			if m.Item(v.text(fullKey)).Disabled(mode == "fetching" || mode == "done").Chosen() {
 				v.fullTextAction()
 			}
+			if m.Item(v.text("reader.ai.action")).Disabled(!v.ai.configured).Chosen() {
+				v.toggleAISummary()
+			}
 			if m.Item(v.text(focusKey)).Chosen() {
 				v.toggleFocus()
 			}
@@ -162,6 +165,8 @@ func (v *runtimeView) readerToolbar(c *ui.Context) ui.Element {
 				action("note.title", pencilIcon, v.noteOpen || item.Note != "").AccessSelected(v.noteOpen).OnClick(v.toggleNote)
 				action("reader.toolbar.openInBrowser", globeBrowserIcon, false).Disabled(reading.BaseURL(item.URL) == "").OnClick(func() { v.openReaderOriginal(c) })
 				action(fullKey, targetIcon, mode == "full").AccessSelected(mode == "full").Disabled(mode == "fetching" || mode == "done").OnClick(v.fullTextAction)
+				aiButton := action("reader.ai.action", sparklesIcon, v.ai.visible && v.ai.itemID == item.ID).Disabled(!v.ai.configured).OnClick(v.toggleAISummary)
+				v.aiSummaryTooltip(c, aiButton)
 			}
 			settingsButton = action("reader.settings.title", letterCaseIcon, v.typographyOpen).OnClick(func() { v.typographyOpen = !v.typographyOpen })
 			if !compact {

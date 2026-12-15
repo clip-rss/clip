@@ -33,7 +33,7 @@ func TestNativeSettingsReviewImages(t *testing.T) {
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		for _, name := range []string{"light", "dark"} {
 			v.settings.Language, v.settings.Theme = language, name
-			for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"} {
+			for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
 				if tab != "general" && tab != "shortcuts" && tab != "theme" && (language != "zh" || name != "light") {
 					continue
 				}
@@ -45,7 +45,7 @@ func TestNativeSettingsReviewImages(t *testing.T) {
 						ui.Row(c).FillWidth().Height(48).Padding(8, 16).Background(theme.Surface).Children(func() { ui.Text(c, v.text("toolbar.settings")).FontSize(16).Bold() })
 						childWindowContent(c, "toolbar.settings", v.nativeSettingsFields)
 					})
-				}, 820, 600)
+				}, 900, 600)
 				file, err := os.Create(filepath.Join(directory, language+"-"+name+"-"+tab+".png"))
 				if err != nil {
 					t.Fatal(err)
@@ -361,7 +361,7 @@ func TestNativeSettingsAllTabsHaveTranslatedControls(t *testing.T) {
 	v, _ := actionFixture(t)
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		v.settings.Language = language
-		for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"} {
+		for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
 			v.settingsPage.tab = tab
 			tt := ui.NewTester(v.nativeSettingsFields, 640, 1000)
 			if !tt.HasText(v.text("settings.tabs." + tab)) {
@@ -433,7 +433,7 @@ func TestSettingsSegmentsTrackFitsContentAfterResize(t *testing.T) {
 				if offset := track.Bounds.X + track.Bounds.W/2 - float32(width)/2; offset < -0.5 || offset > 0.5 {
 					t.Fatalf("width %d: settings segments are %.1f px off center", width, offset)
 				}
-				for i, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"} {
+				for i, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
 					segment, ok := tt.AccessByRole(ui.RoleRadio, v.text("settings.tabs."+tab))
 					if !ok || segment.Bounds.W <= 0 || segment.Bounds.X < track.Bounds.X || segment.Bounds.X+segment.Bounds.W > track.Bounds.X+track.Bounds.W {
 						t.Fatalf("width %d: segment outside track: %s %+v", width, tab, segment)
@@ -568,7 +568,7 @@ func TestUnreadBadgeSettingPersistsAndCanBeDisabled(t *testing.T) {
 func TestUnreadBadgeLabelMatchesPlatform(t *testing.T) {
 	v, _ := actionFixture(t)
 	v.settings.Language, v.settingsPage.tab = "zh", "notification"
-	tt := ui.NewTester(v.nativeSettingsFields, 820, 600)
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 600)
 	want := "显示未读角标"
 	if runtime.GOOS == "windows" {
 		want = "讨人嫌的红点"
@@ -625,7 +625,7 @@ func TestSettingsRowsAndLanguageMenuAcrossLanguagesAndZoom(t *testing.T) {
 				tt := ui.NewTester(func(c *ui.Context) {
 					c.SetZoom(zoom)
 					childWindowContent(c, "toolbar.settings", v.nativeSettingsFields)
-				}, 820, 600)
+				}, 900, 600)
 				for _, key := range []string{"language", "startupFilter", "updateInterval", "maxItems"} {
 					label := v.text("settings.general." + key)
 					text, textOK := tt.AccessByRole(ui.RoleText, label)
@@ -640,7 +640,7 @@ func TestSettingsRowsAndLanguageMenuAcrossLanguagesAndZoom(t *testing.T) {
 					if description.Bounds.Y < max(text.Bounds.Y+text.Bounds.H, control.Bounds.Y+control.Bounds.H) || math.Abs(float64(description.Bounds.X-text.Bounds.X)) > 0.5 {
 						t.Fatalf("description is not below the first row: %+v", description.Bounds)
 					}
-					if control.Bounds.X+control.Bounds.W > 820.5 || description.Bounds.Y+description.Bounds.H > 600.5 {
+					if control.Bounds.X+control.Bounds.W > 900.5 || description.Bounds.Y+description.Bounds.H > 600.5 {
 						t.Fatalf("settings item is outside the window: %+v %+v", control.Bounds, description.Bounds)
 					}
 				}
@@ -687,7 +687,7 @@ func TestSettingsTabsFitOnOneRow(t *testing.T) {
 				t.Fatal("general tab missing")
 			}
 			right := float32(0)
-			for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "shortcuts", "about"} {
+			for _, tab := range []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"} {
 				item, ok := tt.AccessByRole(ui.RoleRadio, view.text("settings.tabs."+tab))
 				if !ok || item.Bounds.Y != general.Bounds.Y || item.Bounds.X < right || item.Bounds.X+item.Bounds.W > float32(options.Width) {
 					t.Fatalf("%s tab does not fit in the first row: %+v (found=%t)", tab, item.Bounds, ok)
@@ -711,7 +711,7 @@ func TestSettingsTabsStayFixedWhileContentScrolls(t *testing.T) {
 							ui.Box(c).FillWidth().Height(48).Shrink(0)
 							childWindowContent(c, "toolbar.settings", v.nativeSettingsFields)
 						})
-					}, 820, 600)
+					}, 900, 600)
 					header, ok := tt.AccessByRole(ui.RoleRadioGroup, v.text("settings.title"))
 					if !ok {
 						t.Fatal("settings tabs missing")

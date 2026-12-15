@@ -264,7 +264,19 @@
       "failed": "下载失败"
     },
     "videoPlay": "播放视频",
-    "videoFailed": "视频加载失败"
+    "videoFailed": "视频加载失败",
+    "ai": {
+      "action": "AI 摘要",
+      "title": "AI 摘要",
+      "loading": "正在生成摘要…",
+      "regenerate": "重新生成",
+      "copy": "复制摘要",
+      "copied": "摘要已复制",
+      "close": "收起摘要",
+      "truncated": "内容过长，仅摘要了前面部分",
+      "cached": "缓存结果",
+      "notConfigured": "请在 设置 › AI 摘要 中完成配置"
+    }
   },
   "focus": {
     "exit": "退出专注",
@@ -282,6 +294,7 @@
       "accessibility": "无障碍",
       "proxy": "代理",
       "shortcuts": "快捷键",
+      "ai": "AI 摘要",
       "backup": "备份",
       "data": "数据管理",
       "about": "关于"
@@ -339,6 +352,29 @@
       "reverted": "该字体正在使用，已回落到预设字体",
       "missingFontHint": "没有心仪的字体？",
       "missingFontLink": "点此反馈"
+    },
+    "ai": {
+      "title": "AI 摘要",
+      "baseURL": "接口地址",
+      "baseURLDesc": "OpenAI 兼容端点，例如 https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1",
+      "model": "模型",
+      "modelDesc": "模型名称，例如 deepseek-chat 或 llama3",
+      "apiKey": "API Key",
+      "apiKeyDesc": "与 WebDAV 密码一样在本地加密保存；换机器后需重新填写",
+      "apiKeyKeep": "留空表示保持当前 Key",
+      "language": "摘要语言",
+      "languageDesc": "生成摘要使用的输出语言",
+      "languageFollow": "跟随文章",
+      "maxChars": "输入字符上限",
+      "maxCharsDesc": "超过该长度的正文在发送前会被截断",
+      "test": "测试连接",
+      "testSuccess": "连接正常",
+      "save": "保存",
+      "saved": "AI 摘要设置已保存",
+      "clear": "清除设置",
+      "clearDesc": "移除接口地址、模型与 API Key",
+      "cleared": "AI 摘要设置已清除",
+      "privacy": "生成摘要会把文章正文发送给你配置的服务。API Key 只能防止数据库文件被单独拿走；云备份不含该项，换机器需重新填写。"
     },
     "accessibility": {
       "title": "无障碍",
@@ -788,6 +824,18 @@
     "fulltext.urlMissing": "该文章没有可抓取的原文地址",
     "fulltext.fetchFailed": "抓取原文页面失败",
     "fulltext.extractFailed": "未能从该页面提取出正文",
-    "log.openDirFailed": "打开日志目录失败"
+    "log.openDirFailed": "打开日志目录失败",
+    "summary.notConfigured": "尚未配置 AI 摘要，请在 设置 › AI 摘要 中填写",
+    "summary.unavailable": "AI 摘要不可用，请重启应用",
+    "summary.emptyContent": "这篇文章没有可用于摘要的文字",
+    "summary.modelRequired": "请填写模型名称",
+    "summary.baseURLRequired": "请填写接口地址",
+    "summary.baseURLInvalid": "请填写有效的 HTTP 或 HTTPS 地址",
+    "summary.authFailed": "API Key 无效或没有权限",
+    "summary.notFound": "接口地址或模型名称不正确",
+    "summary.rateLimited": "额度不足或请求过于频繁，请稍后再试",
+    "summary.serverError": "AI 服务返回错误，请稍后再试",
+    "summary.timeout": "请求超时，请检查网络或代理",
+    "summary.failed": "生成摘要失败"
   }
 }

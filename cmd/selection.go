@@ -33,6 +33,8 @@ func (v *runtimeView) selectArticle(id int64) {
 			v.status = err.Error()
 			return
 		}
+		v.trackAISelection(selected.ID)
+		v.refreshSummaryConfig()
 		v.selected, v.note = selected, selected.Note
 		v.showSummary = false
 		if !selected.IsRead && v.settings.AutoMarkReadDelay >= 0 {

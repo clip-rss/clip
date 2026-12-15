@@ -84,8 +84,8 @@ func childWindowOptions(titleKey string) mygo.WindowOptions {
 	}
 	switch titleKey {
 	case "toolbar.settings":
-		options.Width, options.Height = 820, 600
-		options.MinWidth, options.MaxWidth = 820, 820
+		options.Width, options.Height = 900, 600
+		options.MinWidth, options.MaxWidth = 900, 900
 		options.MinHeight, options.MaxHeight = 600, 600
 		options.DisableResize, options.DisableMinimize, options.DisableMaximize = true, true, true
 		options.DisableFullScreen = true

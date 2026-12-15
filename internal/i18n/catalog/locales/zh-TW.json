@@ -264,7 +264,19 @@
       "failed": "下載失敗"
     },
     "videoPlay": "播放影片",
-    "videoFailed": "影片載入失敗"
+    "videoFailed": "影片載入失敗",
+    "ai": {
+      "action": "AI 摘要",
+      "title": "AI 摘要",
+      "loading": "正在產生摘要…",
+      "regenerate": "重新產生",
+      "copy": "複製摘要",
+      "copied": "摘要已複製",
+      "close": "收合摘要",
+      "truncated": "內容過長，僅摘要了前面部分",
+      "cached": "快取結果",
+      "notConfigured": "請在 設定 › AI 摘要 中完成設定"
+    }
   },
   "focus": {
     "exit": "登出專注",
@@ -282,6 +294,7 @@
       "accessibility": "無障礙",
       "proxy": "代理伺服器",
       "shortcuts": "快速鍵",
+      "ai": "AI 摘要",
       "backup": "備份",
       "data": "資料管理",
       "about": "關於"
@@ -339,6 +352,29 @@
       "reverted": "該字型正在使用，已回落到預設字型",
       "missingFontHint": "沒有心儀的字型？",
       "missingFontLink": "點此回饋"
+    },
+    "ai": {
+      "title": "AI 摘要",
+      "baseURL": "介面位址",
+      "baseURLDesc": "OpenAI 相容端點，例如 https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1",
+      "model": "模型",
+      "modelDesc": "模型名稱，例如 deepseek-chat 或 llama3",
+      "apiKey": "API Key",
+      "apiKeyDesc": "與 WebDAV 密碼一樣在本機加密保存；換機器後需重新填寫",
+      "apiKeyKeep": "留空表示保持目前 Key",
+      "language": "摘要語言",
+      "languageDesc": "產生摘要使用的輸出語言",
+      "languageFollow": "跟隨文章",
+      "maxChars": "輸入字元上限",
+      "maxCharsDesc": "超過該長度的正文在傳送前會被截斷",
+      "test": "測試連線",
+      "testSuccess": "連線正常",
+      "save": "儲存",
+      "saved": "AI 摘要設定已儲存",
+      "clear": "清除設定",
+      "clearDesc": "移除介面位址、模型與 API Key",
+      "cleared": "AI 摘要設定已清除",
+      "privacy": "產生摘要會把文章正文傳送給你設定的服務。API Key 只能防止資料庫檔案被單獨拿走；雲端備份不含此項，換機器需重新填寫。"
     },
     "accessibility": {
       "title": "無障礙",
@@ -788,6 +824,18 @@
     "fulltext.urlMissing": "该文章没有可抓取的原文位址",
     "fulltext.fetchFailed": "抓取原文页面失敗",
     "fulltext.extractFailed": "未能从该页面提取出正文",
-    "log.openDirFailed": "打開日誌目錄失敗"
+    "log.openDirFailed": "打開日誌目錄失敗",
+    "summary.notConfigured": "尚未設定 AI 摘要，請在 設定 › AI 摘要 中填寫",
+    "summary.unavailable": "AI 摘要不可用，請重新啟動應用程式",
+    "summary.emptyContent": "這篇文章沒有可用於摘要的文字",
+    "summary.modelRequired": "請填寫模型名稱",
+    "summary.baseURLRequired": "請填寫介面位址",
+    "summary.baseURLInvalid": "請填寫有效的 HTTP 或 HTTPS 位址",
+    "summary.authFailed": "API Key 無效或沒有權限",
+    "summary.notFound": "介面位址或模型名稱不正確",
+    "summary.rateLimited": "額度不足或請求過於頻繁，請稍後再試",
+    "summary.serverError": "AI 服務回傳錯誤，請稍後再試",
+    "summary.timeout": "請求逾時，請檢查網路或代理",
+    "summary.failed": "產生摘要失敗"
   }
 }

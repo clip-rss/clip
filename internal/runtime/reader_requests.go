@@ -29,6 +29,7 @@ type ReaderRequests struct {
 	image                       RequestController
 	settings                    RequestController
 	fontPreview                 RequestController
+	summary                     RequestController
 }
 
 func NewReaderRequests(parent context.Context, services *Services, host Host) *ReaderRequests {
@@ -50,6 +51,7 @@ func (r *ReaderRequests) Close() {
 	r.image.Cancel()
 	r.settings.Cancel()
 	r.fontPreview.Cancel()
+	r.summary.Cancel()
 	r.work.Stop()
 }
 
@@ -73,9 +75,14 @@ func (r *ReaderRequests) AddConfirmedFeed(url, title string, categoryID int64, a
 
 func (r *ReaderRequests) CancelFeed() { r.feed.Cancel() }
 
-func (r *ReaderRequests) CancelAutoRead()  { r.autoRead.Cancel() }
-func (r *ReaderRequests) CancelSelection() { r.article.Cancel(); r.full.Cancel(); r.autoRead.Cancel() }
-func (r *ReaderRequests) CancelSearch()    { r.search.Cancel(); r.debounce.Cancel() }
+func (r *ReaderRequests) CancelAutoRead() { r.autoRead.Cancel() }
+func (r *ReaderRequests) CancelSelection() {
+	r.article.Cancel()
+	r.full.Cancel()
+	r.autoRead.Cancel()
+	r.summary.Cancel()
+}
+func (r *ReaderRequests) CancelSearch() { r.search.Cancel(); r.debounce.Cancel() }
 
 func (r *ReaderRequests) AfterAutoRead(delay time.Duration, apply func()) {
 	r.after(&r.autoRead, delay, apply)
@@ -242,6 +249,17 @@ func (r *ReaderRequests) FullContent(id int64, apply func(string, error)) {
 		return func() { apply(content, err) }
 	})
 }
+
+// Summary generates or clears an AI summary for one article. force bypasses the
+// cache. Switching articles cancels it through CancelSelection.
+func (r *ReaderRequests) Summary(id int64, force bool, apply func(api.SummarizeResult, error)) {
+	r.run(&r.summary, func(ctx context.Context) func() {
+		result, err := api.GenerateSummaryContext(ctx, r.services.Business.Summary, id, force)
+		return func() { apply(result, err) }
+	})
+}
+
+func (r *ReaderRequests) CancelSummary() { r.summary.Cancel() }
 
 // lightItems preserves the window result contract without loading article bodies.
 // Search keeps the existing full-text service route; ordinary navigation uses
