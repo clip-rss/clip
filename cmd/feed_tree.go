@@ -65,6 +65,19 @@ func (v *runtimeView) scopeFeeds() map[int64]bool {
 	return allowed
 }
 
+// categoryFeedIDs lists the feeds inside a folder, including feeds in its
+// nested descendant folders, in feed-list order.
+func (v *runtimeView) categoryFeedIDs(id int64) []int64 {
+	ids := v.categoryDescendants(id)
+	var feedIDs []int64
+	for _, feed := range v.feeds {
+		if feed.CategoryID != nil && ids[*feed.CategoryID] {
+			feedIDs = append(feedIDs, feed.ID)
+		}
+	}
+	return feedIDs
+}
+
 func (v *runtimeView) selectScope(feedID, categoryID int64) {
 	if err := v.flushNote(); err != nil {
 		v.status = err.Error()
@@ -193,6 +206,10 @@ func (v *runtimeView) feedTree(c *ui.Context) {
 				}
 				if m.Item(v.text("sidebar.contextMenu.newFolder")).Chosen() {
 					v.editTree("new", 0, category.ID)
+				}
+				if feedIDs := v.categoryFeedIDs(category.ID); m.Item(v.text("sidebar.contextMenu.refreshFolder")).
+					Disabled(len(feedIDs) == 0 || v.refreshFeeds == nil || v.refreshing).Chosen() {
+					v.refreshFeeds(feedIDs)
 				}
 				if m.Item(v.text("sidebar.contextMenu.delete")).Danger().Chosen() {
 					v.editTree("deleteCategory", category.ID, 0)

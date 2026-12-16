@@ -2,6 +2,7 @@ package main
 
 import (
 	"image/color"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -325,5 +326,42 @@ func TestFeedTreeSortErrorScopeAndCycleDefense(t *testing.T) {
 	v.categories = []store.Category{{ID: a, ParentID: &b}, {ID: b, ParentID: &a}}
 	if len(v.categoryDescendants(a)) != 2 {
 		t.Fatal("category cycle traversal failed")
+	}
+}
+
+func TestCategoryContextMenuRefreshesFolderFeeds(t *testing.T) {
+	v, _ := actionFixture(t)
+	parent, err := v.services.Business.Categories.AddCategory("Parent", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := v.services.Business.Categories.AddCategory("Child", parent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.moveFeed(v.feeds[0].ID, child.ID)
+	extra := store.Feed{URL: "https://example.test/other", Title: "Other", Status: "paused", CategoryID: &parent.ID}
+	if err := v.services.Store.CreateFeed(&extra); err != nil {
+		t.Fatal(err)
+	}
+	v.reloadBusinessState()
+	var refreshed []int64
+	v.refreshFeeds = func(ids []int64) { refreshed = append([]int64(nil), ids...) }
+	tt := ui.NewTester(func(c *ui.Context) { v.feedTree(c) }, 500, 800)
+	if err := tt.RightClick("Parent"); err != nil {
+		t.Fatal(err)
+	}
+	label := v.text("sidebar.contextMenu.refreshFolder")
+	if !slices.Contains(tt.Menu(), label) {
+		t.Fatalf("folder context menu missing refresh action: %v", tt.Menu())
+	}
+	if err := tt.ChooseMenuItem(label); err != nil {
+		t.Fatal(err)
+	}
+	if len(refreshed) != 2 || !slices.Contains(refreshed, v.feeds[0].ID) || !slices.Contains(refreshed, extra.ID) {
+		t.Fatalf("folder refresh did not cover nested feeds: %v", refreshed)
+	}
+	if again := v.categoryFeedIDs(parent.ID); !slices.Contains(again, extra.ID) {
+		t.Fatalf("category feed lookup lost direct feed: %v", again)
 	}
 }

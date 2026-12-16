@@ -109,6 +109,7 @@
     "lastUpdated": "上次更新：",
     "contextMenu": {
       "newFolder": "新增資料夾",
+      "refreshFolder": "更新資料夾內訂閱",
       "addFeed": "新增訂閱",
       "info": "資訊",
       "rename": "重新命名",

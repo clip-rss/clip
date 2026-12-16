@@ -109,6 +109,7 @@
     "lastUpdated": "Last updated: ",
     "contextMenu": {
       "newFolder": "New Folder",
+      "refreshFolder": "Refresh Folder Feeds",
       "addFeed": "Add Feed",
       "info": "Info",
       "rename": "Rename",

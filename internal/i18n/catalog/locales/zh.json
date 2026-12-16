@@ -109,6 +109,7 @@
     "lastUpdated": "上次更新：",
     "contextMenu": {
       "newFolder": "新建文件夹",
+      "refreshFolder": "更新文件夹内订阅",
       "addFeed": "添加订阅",
       "info": "信息",
       "rename": "重命名",

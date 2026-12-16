@@ -204,7 +204,7 @@ func run() (result error) {
 	mygo.App.WhenReady(func() {
 		services.Scheduler.SetOfflineMode(!mygo.Network.Status().Online)
 		var window *mygo.Window
-		refreshFeeds := func(force bool, feedID int64) {
+		runRefresh := func(fetch func() ([]scheduler.RefreshResult, error)) {
 			if view.refreshing || ctx.Err() != nil {
 				return
 			}
@@ -212,18 +212,7 @@ func run() (result error) {
 			requests.Add(1)
 			go func() {
 				defer requests.Done()
-				var results []scheduler.RefreshResult
-				var err error
-				switch {
-				case force:
-					results, err = services.API().ForceRefreshAll(ctx)
-				case feedID != 0:
-					var result scheduler.RefreshResult
-					result, err = services.API().RefreshFeed(ctx, feedID)
-					results = []scheduler.RefreshResult{result}
-				default:
-					results, err = services.API().RefreshAll(ctx)
-				}
+				results, err := fetch()
 				failed := err != nil
 				for _, result := range results {
 					failed = failed || result.Err != nil
@@ -255,10 +244,42 @@ func run() (result error) {
 				})
 			}()
 		}
-		refresh := func() { refreshFeeds(false, view.feedID) }
+		refreshFeed := func(id int64) ([]scheduler.RefreshResult, error) {
+			result, err := services.API().RefreshFeed(ctx, id)
+			return []scheduler.RefreshResult{result}, err
+		}
+		refresh := func() {
+			if view.feedID != 0 {
+				runRefresh(func() ([]scheduler.RefreshResult, error) { return refreshFeed(view.feedID) })
+				return
+			}
+			runRefresh(func() ([]scheduler.RefreshResult, error) { return services.API().RefreshAll(ctx) })
+		}
 		view.refreshCurrent = refresh
-		view.forceRefresh = func() { refreshFeeds(true, 0) }
-		view.refreshOne = func(id int64) { refreshFeeds(false, id) }
+		view.forceRefresh = func() {
+			runRefresh(func() ([]scheduler.RefreshResult, error) { return services.API().ForceRefreshAll(ctx) })
+		}
+		view.refreshOne = func(id int64) {
+			runRefresh(func() ([]scheduler.RefreshResult, error) { return refreshFeed(id) })
+		}
+		// Refreshing a folder walks its feeds sequentially under the same
+		// global refresh guard as the other refresh actions.
+		view.refreshFeeds = func(ids []int64) {
+			runRefresh(func() ([]scheduler.RefreshResult, error) {
+				results := make([]scheduler.RefreshResult, 0, len(ids))
+				for _, id := range ids {
+					if ctx.Err() != nil {
+						return results, ctx.Err()
+					}
+					feedResults, err := refreshFeed(id)
+					results = append(results, feedResults...)
+					if err != nil {
+						return results, err
+					}
+				}
+				return results, nil
+			})
+		}
 		// Apply persisted appearance before creating the native window so its
 		// title bar and initial background agree on the very first frame.
 		view.configureAppearance()

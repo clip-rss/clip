@@ -102,6 +102,7 @@ type runtimeView struct {
 	pendingArticle        int64
 	treeEdit              treeEditor
 	refreshOne            func(int64)
+	refreshFeeds          func([]int64)
 	unread                map[int64]int
 	totalUnread           int
 	fonts                 []api.FontDef
