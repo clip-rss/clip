@@ -49,7 +49,8 @@ type SummaryConfigView struct {
 	HasAPIKey bool   `json:"hasApiKey"`
 }
 
-// SummaryConfigInput 是设置页提交的表单；apiKey 为空串表示保持原值不变。
+// SummaryConfigInput 是设置页提交的表单；apiKey 为空串表示保持原值不变，
+// maxChars 为 0 表示不限制输入长度。
 type SummaryConfigInput struct {
 	BaseURL  string `json:"baseURL"`
 	Model    string `json:"model"`
@@ -95,9 +96,7 @@ func (s *SummaryService) readConfig() (storedSummaryConfig, string, error) {
 	if !ok {
 		return stored, "", errSummaryConfigMissing
 	}
-	if stored.MaxChars <= 0 {
-		stored.MaxChars = summary.DefaultMaxChars
-	}
+	// MaxChars 为 0 表示不限制长度，是合法配置，不能回退成默认值。
 	if strings.TrimSpace(stored.Language) == "" {
 		stored.Language = summary.Follow
 	}
@@ -144,18 +143,7 @@ func (s *SummaryService) SaveSummaryConfig(input SummaryConfigInput) error {
 	stored.BaseURL = baseURL
 	stored.Model = model
 	stored.Language = summary.NormalizeLanguage(input.Language)
-	if input.MaxChars > 0 {
-		maxChars := input.MaxChars
-		if maxChars < 1000 {
-			maxChars = 1000
-		}
-		if maxChars > summary.DefaultMaxChars {
-			maxChars = summary.DefaultMaxChars
-		}
-		stored.MaxChars = maxChars
-	} else if stored.MaxChars <= 0 {
-		stored.MaxChars = summary.DefaultMaxChars
-	}
+	stored.MaxChars = summary.ClampMaxChars(input.MaxChars)
 	stored.PromptVersion = summary.PromptVersion()
 	return backendError(s.store, s.store.SetJSONSetting(aiSummaryKey, stored))
 }

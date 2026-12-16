@@ -366,7 +366,7 @@
       "languageDesc": "產生摘要使用的輸出語言",
       "languageFollow": "跟隨文章",
       "maxChars": "輸入字元上限",
-      "maxCharsDesc": "超過該長度的正文在傳送前會被截斷",
+      "maxCharsDesc": "超過該長度的正文在傳送前會被截斷；設為 0 表示不限制長度",
       "test": "測試連線",
       "testSuccess": "連線正常",
       "save": "儲存",

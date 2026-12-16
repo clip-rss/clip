@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 
+	"github.com/clip-rss/clip/api"
+	"github.com/clip-rss/clip/internal/summary"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -72,6 +74,49 @@ func TestSettingsAITabSavesConfigAndKeepsStoredKey(t *testing.T) {
 	}
 	if v.ai.configured {
 		t.Fatal("clearing should disable the reader action")
+	}
+}
+
+// TestSettingsAIMaxCharsZeroMeansUnlimited covers the "0 = no cap" rule: the
+// field shows 0 for a stored unlimited config, the description explains it,
+// stepping up from 0 lands on the minimum cap, and typing 0 back sticks.
+func TestSettingsAIMaxCharsZeroMeansUnlimited(t *testing.T) {
+	v, _ := actionFixture(t)
+	if err := v.services.Business.Summary.SaveSummaryConfig(api.SummaryConfigInput{
+		BaseURL: "https://api.deepseek.com/v1", Model: "m", MaxChars: 0,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	v.settingsPage.tab = "ai"
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 1000)
+
+	field, ok := tt.AccessByRole(ui.RoleTextField, v.text("settings.ai.maxChars"))
+	if !ok {
+		t.Fatal("max chars field missing")
+	}
+	if field.Value != "0" {
+		t.Fatalf("unlimited config shown as %q, want 0", field.Value)
+	}
+	if !tt.HasText(v.text("settings.ai.maxCharsDesc")) {
+		t.Fatal("description does not explain the zero limit")
+	}
+
+	if err := tt.Click(v.text("native.increase")); err != nil {
+		t.Fatal(err)
+	}
+	if v.settingsPage.ai.MaxChars != summary.MinMaxChars {
+		t.Fatalf("step up from 0 gave %d, want the minimum %d", v.settingsPage.ai.MaxChars, summary.MinMaxChars)
+	}
+
+	field, ok = tt.AccessByRole(ui.RoleTextField, v.text("settings.ai.maxChars"))
+	if !ok {
+		t.Fatal("max chars field missing after step")
+	}
+	tt.ClickAt(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("0")
+	if v.settingsPage.ai.MaxChars != 0 {
+		t.Fatalf("typing 0 gave %d, want unlimited", v.settingsPage.ai.MaxChars)
 	}
 }
 

@@ -91,6 +91,41 @@ func TestSummaryConfigRoundTripEncryptsKey(t *testing.T) {
 	}
 }
 
+// TestSummaryConfigMaxCharsZeroMeansUnlimited pins the save/read rules: 0 is
+// preserved as "no cap", small positive values are raised to the minimum, and
+// anything above the default is capped.
+func TestSummaryConfigMaxCharsZeroMeansUnlimited(t *testing.T) {
+	svc, _, _ := summaryTestService(t, func(w http.ResponseWriter, r *http.Request) {})
+	save := func(maxChars int) SummaryConfigView {
+		t.Helper()
+		if err := svc.SaveSummaryConfig(SummaryConfigInput{BaseURL: "https://api.deepseek.com/v1", Model: "m", MaxChars: maxChars}); err != nil {
+			t.Fatal(err)
+		}
+		view, err := svc.GetSummaryConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	if view := save(0); view.MaxChars != 0 {
+		t.Fatalf("0 not preserved as unlimited: %+v", view)
+	}
+	if view := save(500); view.MaxChars != summary.MinMaxChars {
+		t.Fatalf("500 clamped to %d, want %d", view.MaxChars, summary.MinMaxChars)
+	}
+	if view := save(summary.DefaultMaxChars + 5000); view.MaxChars != summary.DefaultMaxChars {
+		t.Fatalf("oversized cap clamped to %d, want %d", view.MaxChars, summary.DefaultMaxChars)
+	}
+	// Unlimited survives a read of the runtime config too.
+	if err := svc.SaveSummaryConfig(SummaryConfigInput{BaseURL: "https://api.deepseek.com/v1", Model: "m", MaxChars: 0}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, configured, err := svc.SummaryConfig()
+	if err != nil || !configured || cfg.MaxChars != 0 {
+		t.Fatalf("runtime config = %+v configured=%v err=%v", cfg, configured, err)
+	}
+}
+
 func TestSummaryGenerateUsesFullContentThenCaches(t *testing.T) {
 	var calls int
 	var userText string

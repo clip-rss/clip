@@ -15,9 +15,7 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 	if s.ai.Language == "" {
 		s.ai.Language = summary.Follow
 	}
-	if s.ai.MaxChars <= 0 {
-		s.ai.MaxChars = summary.DefaultMaxChars
-	}
+	// MaxChars 为 0 表示不限制输入长度，是合法值，不能在这里回退成默认值。
 	ui.Text(c, v.text("settings.ai.title")).FontSize(18).Bold()
 	rows := []func(*ui.Context){
 		func(c *ui.Context) {
@@ -46,9 +44,14 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 		func(c *ui.Context) {
 			maxChars := float64(s.ai.MaxChars)
 			v.settingsItem(c, "settings.ai.maxChars", "settings.ai.maxCharsDesc", func(c *ui.Context) {
-				shellNumberStepper(c, "ai-max-chars", &maxChars, 1000, summary.DefaultMaxChars,
+				shellNumberStepper(c, "ai-max-chars", &maxChars, 0, summary.DefaultMaxChars,
 					v.text("settings.ai.maxChars"), v.text("native.decrease"), v.text("native.increase"), s.busy,
-					func() { s.ai.MaxChars = int(maxChars) })
+					func() {
+						// 0 表示不限制；正的中间值按保存规则就近规整（如 1 → 1000）。
+						normalized := summary.ClampMaxChars(int(maxChars))
+						maxChars = float64(normalized)
+						s.ai.MaxChars = normalized
+					})
 			})
 		},
 		func(c *ui.Context) {

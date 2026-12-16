@@ -366,7 +366,7 @@
       "languageDesc": "生成摘要使用的输出语言",
       "languageFollow": "跟随文章",
       "maxChars": "输入字符上限",
-      "maxCharsDesc": "超过该长度的正文在发送前会被截断",
+      "maxCharsDesc": "超过该长度的正文在发送前会被截断；设为 0 表示不限制长度",
       "test": "测试连接",
       "testSuccess": "连接正常",
       "save": "保存",

@@ -126,6 +126,24 @@ func TestPlainTextPreservesStructureAndTruncates(t *testing.T) {
 	if !truncated || len([]rune(long)) != 5 {
 		t.Fatalf("truncation = %q truncated=%v", long, truncated)
 	}
+	// A zero limit means no cap: text much longer than DefaultMaxChars passes
+	// through whole.
+	whole := strings.Repeat("字", DefaultMaxChars+100)
+	unbounded, truncated := PlainText(`<p>`+whole+`</p>`, 0)
+	if truncated || len([]rune(unbounded)) != len([]rune(whole)) {
+		t.Fatalf("zero limit truncated to %d runes", len([]rune(unbounded)))
+	}
+}
+
+func TestClampMaxChars(t *testing.T) {
+	for _, tc := range []struct{ in, want int }{
+		{0, 0}, {-5, 0}, {1, MinMaxChars}, {999, MinMaxChars}, {1000, 1000},
+		{8000, 8000}, {DefaultMaxChars, DefaultMaxChars}, {DefaultMaxChars + 1, DefaultMaxChars},
+	} {
+		if got := ClampMaxChars(tc.in); got != tc.want {
+			t.Errorf("ClampMaxChars(%d) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
 }
 
 func TestSystemPromptStatesOutputLanguage(t *testing.T) {

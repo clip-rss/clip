@@ -28,6 +28,10 @@ const promptVersion = 1
 // 4k–8k tokens; Chinese is denser per character.
 const DefaultMaxChars = 12000
 
+// MinMaxChars is the smallest meaningful cap. Positive values below it are
+// raised to it when saved; zero means no cap at all.
+const MinMaxChars = 1000
+
 // RequestTimeout is the whole-request upper bound for one summary call. It is
 // deliberately generous so slow local models finish; the configured 20s fetch
 // default would truncate nearly every non-streaming LLM request.
@@ -79,6 +83,21 @@ func NormalizeLanguage(language string) string {
 
 // PromptVersion is the current prompt version, exposed for cache bookkeeping.
 func PromptVersion() int { return promptVersion }
+
+// ClampMaxChars normalizes a requested input cap: zero or less means no cap,
+// a positive value below MinMaxChars is raised to it, and anything above
+// DefaultMaxChars is lowered to it.
+func ClampMaxChars(limit int) int {
+	switch {
+	case limit <= 0:
+		return 0
+	case limit < MinMaxChars:
+		return MinMaxChars
+	case limit > DefaultMaxChars:
+		return DefaultMaxChars
+	}
+	return limit
+}
 
 // Provider generates a summary. Implementations are stateless and safe for
 // concurrent use.
@@ -200,11 +219,9 @@ func userPrompt(title, text string) string {
 // PlainText flattens article HTML into plain text with paragraph breaks. It
 // reuses the reader's block parser rather than stripping tags with a regex, so
 // list markers, table cells and quotes keep their structure. The returned bool
-// reports whether the text was truncated to limit runes.
+// reports whether the text was truncated to limit runes; a limit of zero or
+// less sends the whole text.
 func PlainText(html string, limit int) (string, bool) {
-	if limit <= 0 {
-		limit = DefaultMaxChars
-	}
 	blocks := reading.Parse(html)
 	var builder strings.Builder
 	for _, line := range FlattenBlocks(blocks) {
@@ -215,7 +232,7 @@ func PlainText(html string, limit int) (string, bool) {
 	}
 	text := strings.TrimSpace(builder.String())
 	runes := []rune(text)
-	if len(runes) <= limit {
+	if limit <= 0 || len(runes) <= limit {
 		return text, false
 	}
 	return string(runes[:limit]), true

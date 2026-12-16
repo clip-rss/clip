@@ -366,7 +366,7 @@
       "languageDesc": "Output language for the summary",
       "languageFollow": "Follow article",
       "maxChars": "Max input characters",
-      "maxCharsDesc": "Longer article text is truncated before sending",
+      "maxCharsDesc": "Longer article text is truncated before sending; set to 0 for no limit",
       "test": "Test connection",
       "testSuccess": "Connection works",
       "save": "Save",
