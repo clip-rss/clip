@@ -229,8 +229,9 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 	switch s.action {
 	// Restore stages the selected backup and reports progress inside its own
 	// button; the top cancel button is not offered for it. Exports (OPML and
-	// database backup) also report progress inside their own button.
-	case "settings.proxy.testBtn", "settings.backup.webdav.test", "settings.backup.opml.refresh", "native.viewChangelog", "settings.data.restoreBtn", "settings.data.export", "settings.data.backupBtn":
+	// database backup) and connection tests also report progress inside their
+	// own button.
+	case "settings.proxy.testBtn", "settings.backup.webdav.test", "settings.backup.opml.refresh", "settings.ai.test", "native.viewChangelog", "settings.data.restoreBtn", "settings.data.export", "settings.data.backupBtn":
 		cancelable = false
 	}
 	if cancelable {

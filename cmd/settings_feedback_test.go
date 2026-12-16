@@ -146,6 +146,7 @@ func TestSettingsOperationLoadsButtonAndToastsFailureAndCancellation(t *testing.
 func TestSettingsAsyncButtonsShowLoadingWithoutToast(t *testing.T) {
 	for _, test := range []struct{ tab, action, label string }{
 		{"proxy", "settings.proxy.testBtn", "settings.proxy.testBtn"},
+		{"ai", "settings.ai.test", "settings.ai.test"},
 		{"backup", "settings.backup.webdav.test", "settings.backup.webdav.test"},
 		{"backup", "settings.backup.opml.refresh", "settings.backup.opml.refresh"},
 		{"backup", "settings.backup.opml.backupNow", "settings.backup.opml.backupNow"},
@@ -173,7 +174,7 @@ func TestSettingsAsyncButtonsShowLoadingWithoutToast(t *testing.T) {
 				t.Fatal("loading displayed a toast")
 			}
 			switch test.action {
-			case "settings.proxy.testBtn", "settings.backup.webdav.test", "settings.backup.opml.refresh", "settings.data.restoreBtn", "settings.data.export", "settings.data.backupBtn":
+			case "settings.proxy.testBtn", "settings.ai.test", "settings.backup.webdav.test", "settings.backup.opml.refresh", "settings.data.restoreBtn", "settings.data.export", "settings.data.backupBtn":
 				if _, ok := tt.AccessByRole(ui.RoleButton, v.text("native.cancel")); ok {
 					t.Fatal("operation that hides the top cancel button exposed one")
 				}
