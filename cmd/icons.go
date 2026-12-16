@@ -153,6 +153,63 @@ var dragHandleSVG []byte
 
 var dragHandleIcon = ui.MustParseSVG(dragHandleSVG)
 
+// Settings sidebar pages, one icon per page in the order the pages show.
+//
+//go:embed assets/setting-cog.svg
+var settingCogSVG []byte
+
+var settingCogIcon = ui.MustParseSVG(settingCogSVG)
+
+//go:embed assets/setting-book-open-text.svg
+var settingBookSVG []byte
+
+var settingBookIcon = ui.MustParseSVG(settingBookSVG)
+
+//go:embed assets/setting-palette.svg
+var settingPaletteSVG []byte
+
+var settingPaletteIcon = ui.MustParseSVG(settingPaletteSVG)
+
+//go:embed assets/setting-bell.svg
+var settingBellSVG []byte
+
+var settingBellIcon = ui.MustParseSVG(settingBellSVG)
+
+//go:embed assets/setting-circle-person-arms-spread.svg
+var settingAccessibilitySVG []byte
+
+var settingAccessibilityIcon = ui.MustParseSVG(settingAccessibilitySVG)
+
+//go:embed assets/setting-waypoints.svg
+var settingWaypointsSVG []byte
+
+var settingWaypointsIcon = ui.MustParseSVG(settingWaypointsSVG)
+
+//go:embed assets/setting-cloud-sync.svg
+var settingCloudSyncSVG []byte
+
+var settingCloudSyncIcon = ui.MustParseSVG(settingCloudSyncSVG)
+
+//go:embed assets/setting-database-backup.svg
+var settingDatabaseSVG []byte
+
+var settingDatabaseIcon = ui.MustParseSVG(settingDatabaseSVG)
+
+//go:embed assets/setting-sparkles.svg
+var settingSparklesSVG []byte
+
+var settingSparklesIcon = ui.MustParseSVG(settingSparklesSVG)
+
+//go:embed assets/setting-square-chevrons-right.svg
+var settingShortcutsSVG []byte
+
+var settingShortcutsIcon = ui.MustParseSVG(settingShortcutsSVG)
+
+//go:embed assets/setting-info.svg
+var settingInfoSVG []byte
+
+var settingInfoIcon = ui.MustParseSVG(settingInfoSVG)
+
 // Match the existing frontend's 24-unit stroke icon vocabulary. SVGs are
 // parsed once; their currentColor follows the control's semantic text color.
 func shellSVG(body string) *ui.SVG {

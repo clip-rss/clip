@@ -162,6 +162,9 @@ func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 	v.renderSettingsFeedback(c)
 }
 
+// settingsTabIconSize is the icon each page shows in the settings sidebar.
+const settingsTabIconSize float32 = 16
+
 // settingsTabs lists the settings pages on the left. It is MyGo's Sidebar, so
 // the pointer, the arrows, Home, End and typing choose a page, and assistive
 // technology reads a tree. The chosen page takes the accent color of the
@@ -173,13 +176,46 @@ func (v *runtimeView) settingsTabs(c *ui.Context) {
 		s.tab = "general"
 	}
 	theme := c.Theme()
-	tabs := []string{"general", "reading", "theme", "notification", "accessibility", "proxy", "backup", "data", "ai", "shortcuts", "about"}
+	tabs := []struct {
+		id   string
+		icon *ui.SVG
+	}{
+		{"general", settingCogIcon},
+		{"reading", settingBookIcon},
+		{"theme", settingPaletteIcon},
+		{"notification", settingBellIcon},
+		{"accessibility", settingAccessibilityIcon},
+		{"proxy", settingWaypointsIcon},
+		{"backup", settingCloudSyncIcon},
+		{"data", settingDatabaseIcon},
+		{"ai", settingSparklesIcon},
+		{"shortcuts", settingShortcutsIcon},
+		{"about", settingInfoIcon},
+	}
 	bar := ui.Sidebar(c.Key("settings-tabs"), &s.tab, func() {
 		for _, tab := range tabs {
-			item := ui.SidebarItem(c, tab, nil, v.text("settings.tabs."+tab))
-			if tab == s.tab {
+			chosen := tab.id == s.tab
+			// SidebarItem colors its own icon for a focused sidebar, but this
+			// one forces the accent fill on the chosen row in every focus
+			// state, which would swallow an icon in the accent color. Leave
+			// the room a leading icon takes and paint the icon after the row
+			// background, so it follows the selection like the label does.
+			// Draw rather than DrawOver: SidebarItem keeps the focus ring in
+			// its DrawOver slot, and there is one slot.
+			iconLeft := theme.Space(2)
+			item := ui.SidebarItem(c, tab.id, nil, v.text("settings.tabs."+tab.id)).
+				PaddingLeft(iconLeft + settingsTabIconSize + theme.Space(2))
+			iconColor := theme.Accent
+			if chosen {
 				item.Background(theme.Accent).TextColor(theme.AccentText)
+				iconColor = theme.AccentText
 			}
+			item.Draw(func(p *ui.Painter, r ui.Rect) {
+				p.Icon(tab.icon, ui.Rect{
+					X: r.X + iconLeft, Y: r.Y + (r.H-settingsTabIconSize)/2,
+					W: settingsTabIconSize, H: settingsTabIconSize,
+				}, iconColor)
+			})
 		}
 	}).Width(settingsSidebarWidth).FillHeight().Label(v.text("settings.title"))
 	if bar.Changed() {
