@@ -28,13 +28,13 @@ func TestReaderManyInstalledFontsKeepPopoverControlsVisible(t *testing.T) {
 					t.Fatal(err)
 				}
 				tt.Frame()
-				for _, label := range []string{v.text("reader.settings.lineHeight"), v.text("reader.settings.chooseFont"), v.text("reader.settings.background")} {
+				for _, label := range []string{v.text("reader.settings.lineHeight"), v.text("reader.settings.chooseFont")} {
 					r, ok := tt.Find(label)
 					if !ok || r.Y < 0 || r.Y+r.H > 600 {
 						t.Fatalf("font list displaced %s: %+v", label, r)
 					}
 				}
-				for _, key := range []string{"reader.lineHeight.compact", "reader.lineHeight.moderate", "reader.lineHeight.loose", "reader.width.narrow", "reader.width.wide", "reader.width.full", "reader.background.default", "reader.background.light", "reader.background.dark"} {
+				for _, key := range []string{"reader.lineHeight.compact", "reader.lineHeight.moderate", "reader.lineHeight.loose", "reader.width.narrow", "reader.width.wide", "reader.width.full"} {
 					option, ok := tt.AccessByRole(ui.RoleRadio, v.text(key))
 					if !ok || option.Bounds.X < 0 || option.Bounds.X+option.Bounds.W > 360.5 || option.Bounds.Y+option.Bounds.H > 600.5 {
 						t.Fatalf("segmented option clipped in narrow reader: %s %+v", key, option)

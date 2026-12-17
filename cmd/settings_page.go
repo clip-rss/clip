@@ -344,10 +344,10 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 
 func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 	key := "settings.tabs.reading"
-	family, size, line, background := v.settings.ReaderFontFamily, v.settings.ReaderFontSize, v.settings.ReaderLineHeight, v.settings.ReaderBackground
+	family, size, line := v.settings.ReaderFontFamily, v.settings.ReaderFontSize, v.settings.ReaderLineHeight
 	if focus {
 		key = "toolbar.focusMode"
-		family, size, line, background = v.settings.FocusFontFamily, v.settings.FocusFontSize, v.settings.FocusLineHeight, v.settings.FocusBackground
+		family, size, line = v.settings.FocusFontFamily, v.settings.FocusFontSize, v.settings.FocusLineHeight
 	}
 	ui.Column(c.Key(key)).FillWidth().Gap(12).Children(func() {
 		ui.Text(c, v.text(key)).FontSize(18).Bold()
@@ -425,17 +425,6 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 						}
 					})
 					v.readerReflow = true
-				})
-			},
-			func(c *ui.Context) {
-				v.settingsChoice(c, "reader.settings.background", "", background, []string{"default", "light", "dark"}, "reader.background.", func(value string) {
-					v.updateAppearance(func(s *store.Settings) {
-						if focus {
-							s.FocusBackground = value
-						} else {
-							s.ReaderBackground = value
-						}
-					})
 				})
 			},
 		)

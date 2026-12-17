@@ -60,23 +60,6 @@ func (v *runtimeView) readerSettingsPopover(c *ui.Context, anchor ui.Element) {
 					}
 				})
 			})
-			ui.Text(c, v.text("reader.settings.background"))
-			background := v.settings.ReaderBackground
-			if v.interactions.focusMode {
-				background = v.settings.FocusBackground
-			}
-			backgroundValues := []string{"default", "light", "dark"}
-			backgroundSelected := slices.Index(backgroundValues, background)
-			v.readerSettingsSegment(c.Key("background"), "reader.settings.background", &backgroundSelected,
-				v.text("reader.background.default"), v.text("reader.background.light"), v.text("reader.background.dark")).OnChange(func() {
-				v.changeReaderSettings(func(s *store.Settings) {
-					if v.interactions.focusMode {
-						s.FocusBackground = backgroundValues[backgroundSelected]
-					} else {
-						s.ReaderBackground = backgroundValues[backgroundSelected]
-					}
-				})
-			})
 		})
 	})
 }

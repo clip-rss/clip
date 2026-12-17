@@ -21,8 +21,8 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if err := tt.Click(v.text("reader.settings.title")); err != nil {
 		t.Fatal(err)
 	}
-	if tt.HasText(v.text("reader.background.sepia")) {
-		t.Fatal("removed background is still offered in reading popover")
+	if tt.HasText(v.text("reader.settings.background")) {
+		t.Fatal("removed background selector is still offered in reading popover")
 	}
 	if err := tt.Click(v.text("native.increase")); err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if err := tt.Click(v.text("reader.font.serif")); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"reader.lineHeight.compact", "reader.width.wide", "reader.background.dark"} {
+	for _, key := range []string{"reader.lineHeight.compact", "reader.width.wide"} {
 		if err := tt.Click(v.text(key)); err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.ReaderFontSize != 17 || saved.FocusFontSize != 16 || saved.ReaderFontFamily != "serif" || saved.FocusFontFamily != "sans" || saved.ReaderLineHeight != 1.5 || saved.FocusLineHeight != 1.8 || saved.ReaderWidth != "800" || saved.FocusWidth != "800" || saved.ReaderBackground != "dark" || saved.FocusBackground != "default" {
+	if saved.ReaderFontSize != 17 || saved.FocusFontSize != 16 || saved.ReaderFontFamily != "serif" || saved.FocusFontFamily != "sans" || saved.ReaderLineHeight != 1.5 || saved.FocusLineHeight != 1.8 || saved.ReaderWidth != "800" || saved.FocusWidth != "800" || saved.ReaderBackground != "default" || saved.FocusBackground != "default" {
 		t.Fatalf("reader/focus settings=%+v", saved)
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -54,8 +54,8 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if err := tt.Click(v.text("reader.settings.title")); err != nil {
 		t.Fatal(err)
 	}
-	if tt.HasText(v.text("reader.background.sepia")) {
-		t.Fatal("removed background is still offered in focus popover")
+	if tt.HasText(v.text("reader.settings.background")) {
+		t.Fatal("removed background selector is still offered in focus popover")
 	}
 	if err := tt.Click(v.text("native.increase")); err != nil {
 		t.Fatal(err)
@@ -93,14 +93,11 @@ func TestReaderSettingsPersistAndKeepFocusPreferencesSeparate(t *testing.T) {
 	if selected, ok := tt.AccessByRole(ui.RoleRadio, v.text("reader.lineHeight.moderate")); !ok || !selected.Checked {
 		t.Fatal("keyboard did not update the line height segment")
 	}
-	if err := tt.Click(v.text("reader.background.light")); err != nil {
-		t.Fatal(err)
-	}
 	saved, err = v.services.Store.GetSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.ReaderFontSize != 17 || saved.FocusFontSize != 17 || saved.ReaderFontFamily != "serif" || saved.FocusFontFamily != "installed-font" || saved.ReaderLineHeight != 1.5 || saved.FocusLineHeight != 1.8 || saved.ReaderWidth != "800" || saved.FocusWidth != "full" || saved.ReaderBackground != "dark" || saved.FocusBackground != "light" {
+	if saved.ReaderFontSize != 17 || saved.FocusFontSize != 17 || saved.ReaderFontFamily != "serif" || saved.FocusFontFamily != "installed-font" || saved.ReaderLineHeight != 1.5 || saved.FocusLineHeight != 1.8 || saved.ReaderWidth != "800" || saved.FocusWidth != "full" || saved.ReaderBackground != "default" || saved.FocusBackground != "default" {
 		t.Fatal("focus preference overwrote reader preference")
 	}
 	tt.Key(0, ui.KeyEscape)

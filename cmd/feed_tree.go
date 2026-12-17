@@ -347,7 +347,9 @@ func (v *runtimeView) feedRow(c *ui.Context, feed store.Feed, depth int) {
 			if m.Item(v.text("sidebar.contextMenu.delete")).Danger().Chosen() {
 				v.editTree("deleteFeed", feed.ID, 0)
 			}
-			if m.Item(v.text("sidebar.contextMenu.deleteBatch")).Danger().Chosen() {
+			// Batch delete needs at least two feeds to make sense; with a
+			// single feed the menu only offers the regular delete action.
+			if len(v.feeds) > 1 && m.Item(v.text("sidebar.contextMenu.deleteBatch")).Danger().Chosen() {
 				v.multiSelect = true
 			}
 			if count := v.errorFeedCount(); count > 0 {

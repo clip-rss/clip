@@ -188,7 +188,7 @@ func TestNativeFocusWidthFallsBackForUnsetAndInvalidValues(t *testing.T) {
 	}
 }
 
-func TestNativeThemeAndBackgroundSelectorsExcludeRemovedOption(t *testing.T) {
+func TestNativeThemeSelectorExcludesRemovedOption(t *testing.T) {
 	v, _ := actionFixture(t)
 	v.settingsPage.tab = "theme"
 	tt := ui.NewTester(v.nativeSettingsFields, 640, 600)
@@ -206,25 +206,13 @@ func TestNativeThemeAndBackgroundSelectorsExcludeRemovedOption(t *testing.T) {
 	if v.settings.Theme != "dark" {
 		t.Fatal("theme selector did not save dark preference")
 	}
+	// The settings window no longer exposes a reading background choice. The
+	// reading page must not bring the selector back for either the normal
+	// reader or focus mode.
 	for _, focus := range []bool{false, true} {
 		tt := ui.NewTester(func(c *ui.Context) { v.settingsReading(c, focus) }, 640, 1000)
-		control, ok := tt.AccessByRole(ui.RoleMenuButton, v.text("reader.settings.background"))
-		if !ok {
-			t.Fatal("background selector missing")
-		}
-		tt.ClickAt(control.Bounds.X+control.Bounds.W/2, control.Bounds.Y+control.Bounds.H/2)
-		if slices.Contains(tt.Menu(), v.text("reader.background.sepia")) {
-			t.Fatalf("removed reading background is still offered, focus=%t", focus)
-		}
-		if err := tt.ChooseMenuItem(v.text("reader.background.light")); err != nil {
-			t.Fatal(err)
-		}
-		background := v.settings.ReaderBackground
-		if focus {
-			background = v.settings.FocusBackground
-		}
-		if background != "light" {
-			t.Fatalf("background selector did not save light preference, focus=%t", focus)
+		if tt.HasText(v.text("reader.settings.background")) {
+			t.Fatalf("reading background selector is still offered, focus=%t", focus)
 		}
 	}
 }
