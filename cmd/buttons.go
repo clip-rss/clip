@@ -35,9 +35,9 @@ func (v *runtimeView) shellGlassButton(c *ui.Context, label string) ui.Element {
 	return styleShellGlassButton(c, ui.Button(c, label), v.readerMaterial())
 }
 
-// settingsGlass reports whether settings pages draw their controls in glass.
-// The appearance setting drives it, and Reduce Transparency keeps the theme's
-// own surfaces, as the reader toolbars do.
+// settingsGlass reports whether themeable controls draw in glass. The
+// appearance setting drives it, and Reduce Transparency keeps the theme's own
+// surfaces. Settings pages and the reader's reading-settings popover share it.
 func (v *runtimeView) settingsGlass(c *ui.Context) bool {
 	return v.settings.LiquidGlass && !c.Preferences().ReduceTransparency
 }
@@ -112,7 +112,14 @@ func (v *runtimeView) shellSegmented(c *ui.Context, selected *int, horizontalPad
 	glassEnabled := v.settings.LiquidGlass && !c.Preferences().ReduceTransparency
 	parts := ui.SegmentedBase(c, selected, len(labels))
 	track := parts.Track.AlignItems(ui.Stretch).Padding(theme.Space(0.5)).Gap(theme.Space(0.5)).
-		Radius(shellButtonRadius).Background(theme.Surface).Border(1, theme.Border)
+		Radius(shellButtonRadius)
+	if glassEnabled {
+		// Match the settings window's glass controls: the track gives up its
+		// own fill and takes the shared rim, shadow and material.
+		track = v.styleSettingsGlassControl(c, track)
+	} else {
+		track.Background(theme.Surface).Border(1, theme.Border)
+	}
 	track.Children(func() {
 		var target ui.Element
 		for i, label := range labels {
@@ -124,10 +131,17 @@ func (v *runtimeView) shellSegmented(c *ui.Context, selected *int, horizontalPad
 					segment.TextColor(theme.Accent)
 				}
 			} else if !segment.IsDisabled() {
-				if segment.Pressed() {
-					segment.Background(theme.SurfacePressed)
-				} else if segment.Hovered() {
-					segment.Background(theme.SurfaceHover)
+				// On glass, a translucent lift marks hover and press without
+				// covering the material with an opaque track.
+				hover, pressed := theme.SurfaceHover, theme.SurfacePressed
+				if glassEnabled {
+					hover, pressed = theme.Text.Alpha(0.08), theme.Text.Alpha(0.12)
+				}
+				switch {
+				case segment.Pressed():
+					segment.Background(pressed)
+				case segment.Hovered():
+					segment.Background(hover)
 				}
 			}
 			segment.Children(func() { ui.Text(c, label).SingleLine() })

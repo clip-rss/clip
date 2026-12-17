@@ -16,7 +16,7 @@ func (v *runtimeView) readerSettingsPopover(c *ui.Context, anchor ui.Element) {
 			number := float64(size)
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 				ui.Text(c, v.text("reader.settings.fontSize")).Grow(1)
-				shellNumberStepper(c, "reader-font-size", &number, 10, 32,
+				v.settingsNumberStepper(c, "reader-font-size", &number, 10, 32,
 					v.text("reader.settings.fontSize"),
 					v.text("native.decrease"), v.text("native.increase"), false, func() {
 						v.changeReaderSettings(func(s *store.Settings) {
@@ -80,11 +80,21 @@ func (v *runtimeView) readerFontMenu(c *ui.Context) {
 			break
 		}
 	}
+	theme := c.Theme()
+	glass := v.settingsGlass(c)
 	button := ui.ButtonBase(c).FillWidth().MinWidth(0).Height(32).Padding(4, 10).Gap(8).
-		Radius(shellButtonRadius).Background(c.Theme().Surface).Border(1, c.Theme().Border).
-		TextColor(c.Theme().Text).Label(v.text("reader.settings.chooseFont")).Tooltip(label).Transition(shellColorMotion())
+		Radius(shellButtonRadius).Background(theme.Surface).Border(1, theme.Border).
+		TextColor(theme.Text).Label(v.text("reader.settings.chooseFont")).Tooltip(label).Transition(shellColorMotion())
+	if glass {
+		button = v.styleSettingsGlassControl(c, button)
+	}
 	if button.Hovered() {
-		button.Background(c.Theme().SurfaceHover)
+		if glass {
+			// A translucent lift marks hover without hiding the material.
+			button.Background(theme.Text.Alpha(0.08))
+		} else {
+			button.Background(theme.SurfaceHover)
+		}
 	}
 	button.Children(func() {
 		ui.Text(c, label).SingleLine().Grow(1).MinWidth(0)

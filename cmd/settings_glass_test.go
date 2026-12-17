@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/clip-rss/clip/internal/store"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -177,6 +178,45 @@ func TestSettingsInlineConfirmAdoptsGlass(t *testing.T) {
 	for _, probe := range []settingsGlassProbe{
 		{ui.RoleButton, "native.cancel"},
 		{ui.RoleButton, "native.confirm"},
+	} {
+		assertSettingsGlassControl(t, v, glass, solid, reduced, probe, true)
+	}
+}
+
+// readerSettingsPopoverTester renders the reader pane with its reading
+// settings popover open, so the popover's controls can be compared across
+// appearance modes the same way the settings window's pages are.
+func readerSettingsPopoverTester(t *testing.T, glass, reduce bool) (*runtimeView, *ui.Tester) {
+	t.Helper()
+	theme := shellTheme("light", false)
+	v := &runtimeView{
+		settings: store.DefaultSettings(),
+		selected: &store.Item{ID: 1, Content: "<p>Body</p>"},
+	}
+	v.settings.Language, v.settings.LiquidGlass = "en", glass
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		c.SetTheme(&theme)
+		ui.Box(c).Fill().Background(theme.Background).Children(func() { v.readerPane(c) })
+	}, 360, 600, ui.TesterOptions{Preferences: ui.Preferences{ReduceTransparency: reduce, TextScale: 1}})
+	if err := tt.Click(v.text("reader.settings.title")); err != nil {
+		t.Fatal(err)
+	}
+	return v, tt
+}
+
+// TestReaderSettingsPopoverAdoptsGlass checks that the reader toolbar's
+// reading settings popover draws its stepper, font menu and segmented options
+// in the same material as the settings window, and falls back to solid
+// surfaces when glass is off or Reduce Transparency is requested.
+func TestReaderSettingsPopoverAdoptsGlass(t *testing.T) {
+	v, glass := readerSettingsPopoverTester(t, true, false)
+	_, solid := readerSettingsPopoverTester(t, false, false)
+	_, reduced := readerSettingsPopoverTester(t, true, true)
+	for _, probe := range []settingsGlassProbe{
+		{ui.RoleButton, "native.increase"},
+		{ui.RoleMenuButton, "reader.settings.chooseFont"},
+		{ui.RoleRadio, "reader.lineHeight.compact"},
+		{ui.RoleRadio, "reader.width.narrow"},
 	} {
 		assertSettingsGlassControl(t, v, glass, solid, reduced, probe, true)
 	}
