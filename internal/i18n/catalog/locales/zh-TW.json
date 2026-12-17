@@ -374,6 +374,7 @@
       "saved": "AI 摘要設定已儲存",
       "clear": "清除設定",
       "clearDesc": "移除介面位址、模型與 API Key",
+      "clearConfirm": "確認清除",
       "cleared": "AI 摘要設定已清除",
       "privacy": "產生摘要會把文章正文傳送給你設定的服務。API Key 只能防止資料庫檔案被單獨拿走；雲端備份不含此項，換機器需重新填寫。"
     },

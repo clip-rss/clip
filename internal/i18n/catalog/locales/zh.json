@@ -374,6 +374,7 @@
       "saved": "AI 摘要设置已保存",
       "clear": "清除设置",
       "clearDesc": "移除接口地址、模型与 API Key",
+      "clearConfirm": "确认清除",
       "cleared": "AI 摘要设置已清除",
       "privacy": "生成摘要会把文章正文发送给你配置的服务。API Key 只能防止数据库文件被单独拿走；云备份不含该项，换机器需重新填写。"
     },

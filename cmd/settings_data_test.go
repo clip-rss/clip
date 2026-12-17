@@ -69,7 +69,7 @@ func TestDataActionsRequireNativeDialogConfirmation(t *testing.T) {
 				tt := ui.NewTester(v.nativeSettingsFields, 900, 1000)
 				clickSettingsButton(t, tt, v.text(action.buttonKey))
 				tt.Frame()
-				if calls != 1 || v.settingsPage.confirmAction != "" {
+				if calls != 1 {
 					t.Fatal("data action did not use a native message dialog")
 				}
 				if _, ok := tt.AccessByRole(ui.RoleButton, v.text("native.confirm")); ok {

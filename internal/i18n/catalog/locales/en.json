@@ -374,6 +374,7 @@
       "saved": "AI summary settings saved",
       "clear": "Clear settings",
       "clearDesc": "Remove the base URL, model and API key",
+      "clearConfirm": "Confirm clear",
       "cleared": "AI summary settings cleared",
       "privacy": "Summaries send the article text to the service you configure. Keys are protected only against the database file being taken on its own; cloud backups exclude them, so re-enter the key on a new machine."
     },

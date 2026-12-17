@@ -20,6 +20,40 @@ const aboutChangelogSample = "## 0.9.0\n\n#### 2026-11-07\n\n### 新增\n- 新�
 	"### New Features\n1. Download fonts\n2. Read [release notes](https://github.com/clip-rss/clip/releases)\n\n" +
 	"```go\nfmt.Println(\"Clip\")\n```\n\n> Keep reading.\n"
 
+// TestAboutPageSettlesInOneFrameWhenEntered guards the flash seen when
+// entering About: the page centers its summary in the viewport height, but
+// the scroll is keyed by page, so in the frame that first builds About it has
+// no bounds of its own. Reading the scroll's height would center on 0, draw
+// the summary at the top, and jump it down once the height is measured a
+// frame later. The body row around every page keeps its height, so About
+// settles in the frame it is entered.
+func TestAboutPageSettlesInOneFrameWhenEntered(t *testing.T) {
+	v, _ := actionFixture(t)
+	v.settingsPage.tab = "general"
+	frames := 0
+	tt := ui.NewTester(func(c *ui.Context) {
+		frames++
+		v.nativeSettingsFields(c)
+	}, 900, 552)
+	tt.Frame()
+	frames = 0
+	v.settingsPage.tab = "about"
+	tt.Frame()
+	if frames != 1 {
+		t.Fatalf("entering About took %d frames, want 1: the summary would jump once the viewport was measured", frames)
+	}
+	logo, ok := tt.AccessByRole(ui.RoleImage, "Clip")
+	if !ok {
+		t.Fatal("app logo missing")
+	}
+	viewport, _ := tt.AccessByRole(ui.RoleScroll, v.text("settings.tabs.about"))
+	copyright, _ := tt.AccessByRole(ui.RoleText, v.text("settings.about.copyright"))
+	center := (logo.Bounds.Y + copyright.Bounds.Y + copyright.Bounds.H) / 2
+	if math.Abs(float64(center-(viewport.Bounds.Y+viewport.Bounds.H/2))) > 1 {
+		t.Fatalf("summary is not centered after one frame: logo=%+v copyright=%+v viewport=%+v", logo.Bounds, copyright.Bounds, viewport.Bounds)
+	}
+}
+
 func TestAboutContentIsCenteredAndLinksStayOnOneLine(t *testing.T) {
 	for _, language := range []string{"zh", "zh-TW", "en"} {
 		t.Run(language, func(t *testing.T) {

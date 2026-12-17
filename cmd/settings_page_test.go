@@ -391,13 +391,12 @@ func TestSettingsTabsSwitchByClickAndKeyboard(t *testing.T) {
 			if !ok || item.Bounds.X < bar.Bounds.X || item.Bounds.X+item.Bounds.W > bar.Bounds.X+bar.Bounds.W+0.5 {
 				t.Fatalf("tab outside sidebar: %s/%s %+v", language, tab, item.Bounds)
 			}
-			v.settingsPage.confirmAction, v.settingsPage.confirmID = "delete", "sample"
 			if err := tt.Click(label); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			if v.settingsPage.tab != tab || v.settingsPage.confirmAction != "" || v.settingsPage.confirmID != "" {
-				t.Fatalf("tab click did not select page or clear confirmation: %s/%s", language, tab)
+			if v.settingsPage.tab != tab {
+				t.Fatalf("tab click did not select page: %s/%s", language, tab)
 			}
 		}
 		// The arrows choose among the pages while the sidebar has the focus.
@@ -741,5 +740,25 @@ func TestSettingsTabsStayFixedWhileContentScrolls(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+func TestReadingPageSectionsHaveGap(t *testing.T) {
+	v, _ := actionFixture(t)
+	v.settings.Language, v.settingsPage.tab = "zh", "reading"
+	tt := ui.NewTester(v.nativeSettingsFields, 900, 1400)
+	focusTitle, ok := tt.AccessByRole(ui.RoleText, v.text("toolbar.focusMode"))
+	if !ok {
+		t.Fatal("focus mode section title missing")
+	}
+	label, labelOK := tt.AccessByRole(ui.RoleText, v.text("settings.reading.autoMarkRead"))
+	desc, descOK := tt.AccessByRole(ui.RoleText, v.text("settings.reading.autoMarkReadDesc"))
+	choice, choiceOK := tt.AccessByRole(ui.RoleMenuButton, v.text("settings.reading.autoMarkRead"))
+	if !labelOK || !descOK || !choiceOK {
+		t.Fatal("last reading settings row is incomplete")
+	}
+	bottom := max(label.Bounds.Y+label.Bounds.H, desc.Bounds.Y+desc.Bounds.H, choice.Bounds.Y+choice.Bounds.H)
+	if gap := focusTitle.Bounds.Y - bottom; gap < 24 {
+		t.Fatalf("focus mode section sits %.1f DIP below the reading section, want at least 24", gap)
 	}
 }

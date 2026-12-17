@@ -50,26 +50,79 @@ func (v *runtimeView) styleSettingsGlassControl(c *ui.Context, control ui.Elemen
 	return styleShellGlassSurface(c, control.Background(ui.Transparent)).Material(v.readerMaterial())
 }
 
+// settingsButtonTone picks the face of a settings-page button: the theme's
+// regular button, the accent color for a page's main action, or the danger
+// color for a destructive one.
+type settingsButtonTone uint8
+
+const (
+	settingsToneDefault settingsButtonTone = iota
+	settingsToneAccent
+	settingsToneDanger
+)
+
 // settingsButton draws a settings-page button: glass when the appearance
 // preference allows it, otherwise the theme's regular button.
 func (v *runtimeView) settingsButton(c *ui.Context, label string) ui.Element {
-	if v.settingsGlass(c) {
-		return v.shellGlassButton(c, label)
-	}
-	return shellButton(c, label)
+	return v.settingsToneButton(c, label, settingsToneDefault)
 }
 
-// settingsPrimaryButton is settingsButton's accent-filled counterpart, used by
-// the pages' inline confirm strips.
-func (v *runtimeView) settingsPrimaryButton(c *ui.Context, label string) ui.Element {
+// settingsAccentButton draws a settings-page button filled with the theme's
+// accent color, for a page's main action and the inline confirm strips.
+func (v *runtimeView) settingsAccentButton(c *ui.Context, label string) ui.Element {
+	return v.settingsToneButton(c, label, settingsToneAccent)
+}
+
+// settingsDangerButton draws a settings-page button whose label takes the
+// theme's danger color, for a destructive action. The face stays the regular
+// button: only the text carries the danger color.
+func (v *runtimeView) settingsDangerButton(c *ui.Context, label string) ui.Element {
+	return v.settingsToneButton(c, label, settingsToneDanger)
+}
+
+func (v *runtimeView) settingsToneButton(c *ui.Context, label string, tone settingsButtonTone) ui.Element {
+	theme := c.Theme()
+	if tone == settingsToneDanger {
+		button := v.settingsButton(c, label)
+		if !button.IsDisabled() {
+			button.TextColor(theme.Danger)
+		}
+		return button
+	}
+	if tone == settingsToneDefault {
+		if v.settingsGlass(c) {
+			return v.shellGlassButton(c, label)
+		}
+		return shellButton(c, label)
+	}
 	if v.settingsGlass(c) {
 		// An active window's primary button has no border of its own; the glass
 		// rim would make the button 2 DIP larger, so it comes out of the
-		// padding and the strip keeps its size when the material changes.
-		theme := c.Theme()
-		return v.shellGlassPrimaryButton(c, label).Padding(theme.Space(1.5)-1, theme.Space(3.5)-1)
+		// padding and the layout keeps its size when the material changes.
+		return v.shellGlassButton(c, label).TextColor(theme.AccentText).
+			Material(v.tintedButtonMaterial(theme.Accent)).
+			Padding(theme.Space(1.5)-1, theme.Space(3.5)-1)
 	}
-	return shellPrimaryButton(c, label)
+	return shellFilledButton(c, label, theme.Accent, theme.AccentText)
+}
+
+// shellFilledButton is the solid counterpart of the accent-tinted glass
+// button: the theme's primary button face in the accent color, with the same
+// hover and pressed shades the theme gives its accent.
+func shellFilledButton(c *ui.Context, label string, fill, text ui.Color) ui.Element {
+	theme := c.Theme()
+	button := ui.PrimaryButton(c, label).Radius(shellButtonRadius).Background(fill).TextColor(text).
+		Transition(shellColorMotion())
+	if button.IsDisabled() {
+		return button
+	}
+	switch {
+	case button.Pressed():
+		button.Background(fill.Mix(theme.Text, 0.2))
+	case button.Hovered():
+		button.Background(fill.Mix(theme.Text, 0.12))
+	}
+	return button
 }
 
 func styleShellGlassButton(c *ui.Context, button ui.Element, material ui.Material) ui.Element {

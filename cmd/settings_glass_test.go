@@ -164,25 +164,6 @@ func TestSettingsControlsAdoptGlass(t *testing.T) {
 	}
 }
 
-// TestSettingsInlineConfirmAdoptsGlass checks the clear-confirmation strip the
-// AI Summary and backup pages draw inside the page: its buttons follow the
-// appearance setting instead of always painting glass.
-func TestSettingsInlineConfirmAdoptsGlass(t *testing.T) {
-	v, _ := actionFixture(t)
-	v.settings.Language, v.settings.Theme = "en", "light"
-	v.settingsPage.tab, v.settingsPage.confirmAction = "ai", "clear-ai"
-	v.settings.LiquidGlass = true
-	glass, reduced := settingsGlassTester(v, false), settingsGlassTester(v, true)
-	v.settings.LiquidGlass = false
-	solid := settingsGlassTester(v, false)
-	for _, probe := range []settingsGlassProbe{
-		{ui.RoleButton, "native.cancel"},
-		{ui.RoleButton, "native.confirm"},
-	} {
-		assertSettingsGlassControl(t, v, glass, solid, reduced, probe, true)
-	}
-}
-
 // readerSettingsPopoverTester renders the reader pane with its reading
 // settings popover open, so the popover's controls can be compared across
 // appearance modes the same way the settings window's pages are.

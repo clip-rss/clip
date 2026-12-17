@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/clip-rss/clip/api"
 	"github.com/clip-rss/clip/internal/summary"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -58,15 +61,24 @@ func TestSettingsAITabSavesConfigAndKeepsStoredKey(t *testing.T) {
 		t.Fatalf("blank key should keep the ciphertext: %+v", cfg)
 	}
 
-	// Clearing asks for inline confirmation, then removes the configuration.
+	// Clearing asks through the native message dialog, then removes the configuration.
+	var dialog mygo.MessageOptions
+	dialogCalls := 0
+	v.showSettingsMessage = func(options mygo.MessageOptions) (mygo.MessageResult, error) {
+		dialogCalls++
+		dialog = options
+		return mygo.MessageResult{Button: 1}, nil
+	}
 	clickSettingsButton(t, tt, v.text("settings.ai.clear"))
-	if v.settingsPage.confirmAction != "clear-ai" {
-		t.Fatal("clear did not ask for confirmation")
+	if dialogCalls != 1 || dialog.Type != mygo.MessageWarning || dialog.Title != v.text("settings.ai.clear") || dialog.Message != v.text("settings.ai.clearDesc") {
+		t.Fatalf("clear did not use the native warning dialog: %+v", dialog)
+	}
+	if !slices.Equal(dialog.Buttons, []string{v.text("native.cancel"), v.text("settings.ai.clearConfirm")}) || !slices.Equal(dialog.DestructiveButtons, []int{1}) {
+		t.Fatalf("clear dialog buttons are incorrect: %+v", dialog)
 	}
 	tt.Frame()
-	clickSettingsButton(t, tt, v.text("native.confirm"))
-	if v.settingsPage.confirmAction != "" {
-		t.Fatal("confirmation was not dismissed")
+	if _, ok := tt.AccessByRole(ui.RoleButton, v.text("native.confirm")); ok {
+		t.Fatal("clear action still rendered an inline confirmation")
 	}
 	cfg, err = v.services.Business.Summary.GetSummaryConfig()
 	if err != nil || cfg.BaseURL != "" || cfg.HasAPIKey {
@@ -74,6 +86,56 @@ func TestSettingsAITabSavesConfigAndKeepsStoredKey(t *testing.T) {
 	}
 	if v.ai.configured {
 		t.Fatal("clearing should disable the reader action")
+	}
+}
+
+func TestSettingsAIClearDialogCancelAndError(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		button int
+		err    error
+	}{
+		{name: "cancel", button: 0},
+		{name: "dialog-error", button: 1, err: errors.New("message dialog unavailable")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			v, _ := actionFixture(t)
+			v.settingsPage.tab = "ai"
+			if err := v.services.Business.Summary.SaveSummaryConfig(api.SummaryConfigInput{
+				BaseURL: "https://api.deepseek.com/v1", Model: "m", APIKey: "sk-test",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			v.initializeSettingsPage()
+			calls := 0
+			v.showSettingsMessage = func(mygo.MessageOptions) (mygo.MessageResult, error) {
+				calls++
+				if cfg, err := v.services.Business.Summary.GetSummaryConfig(); err != nil || cfg.BaseURL == "" || !cfg.HasAPIKey {
+					t.Fatal("configuration changed before dialog confirmation")
+				}
+				return mygo.MessageResult{Button: test.button}, test.err
+			}
+			tt := ui.NewTester(v.nativeSettingsFields, 900, 1000)
+			clickSettingsButton(t, tt, v.text("settings.ai.clear"))
+			tt.Frame()
+			if calls != 1 {
+				t.Fatal("clear did not open the native dialog")
+			}
+			cfg, err := v.services.Business.Summary.GetSummaryConfig()
+			if err != nil || cfg.BaseURL == "" || !cfg.HasAPIKey || v.settingsPage.ai.BaseURL == "" || !v.settingsPage.aiHasKey || v.settingsPage.busy || v.settingsPage.feedback.key != "" {
+				t.Fatal("cancel or dialog error changed the configuration or state")
+			}
+			if test.err != nil {
+				if v.settingsPage.error != test.err.Error() {
+					t.Fatal("dialog error was not reported")
+				}
+				if _, ok := tt.AccessByRole(ui.RoleAlert, test.err.Error()); !ok {
+					t.Fatal("dialog error did not produce a toast")
+				}
+			} else if v.settingsPage.error != "" {
+				t.Fatal("canceling the dialog produced an error")
+			}
+		})
 	}
 }
 

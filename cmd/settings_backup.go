@@ -32,47 +32,37 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 			})
 		})
 	}
-	items = append(items,
-		func(c *ui.Context) {
-			v.settingsItem(c, "settings.backup.webdav.test", "", func(c *ui.Context) {
-				v.settingsActionButton(c, "settings.backup.webdav.test", "settings.backup.webdav.test").Disabled(s.busy).OnClick(func() {
-					cfg, service := s.webdav, v.services.Business.WebDAV
-					v.settingsOperation("settings.backup.webdav.test", func(ctx context.Context) (feedbackMessage, error) {
-						result, err := api.TestWebDAVConnectionContext(ctx, service, cfg)
-						if err == nil && !result.OK {
-							err = fmt.Errorf("%s %s", result.Message, result.Hint)
-						}
-						return feedbackMessage{key: "settings.backup.webdav.testSuccess"}, err
-					}, nil)
-				})
-			})
-		},
-		func(c *ui.Context) {
-			v.settingsItem(c, "settings.backup.webdav.save", "", func(c *ui.Context) {
-				v.settingsButton(c, v.text("settings.backup.webdav.save")).Disabled(s.busy).OnClick(func() {
-					if err := v.services.Business.WebDAV.SaveWebDAVConfig(s.webdav); err != nil {
-						v.setSettingsError(err.Error())
-						return
+	items = append(items, func(c *ui.Context) {
+		ui.Row(c.Key("webdav-actions")).FillWidth().Gap(8).Children(func() {
+			v.settingsActionButton(c, "settings.backup.webdav.test", "settings.backup.webdav.test").Disabled(s.busy).OnClick(func() {
+				cfg, service := s.webdav, v.services.Business.WebDAV
+				v.settingsOperation("settings.backup.webdav.test", func(ctx context.Context) (feedbackMessage, error) {
+					result, err := api.TestWebDAVConnectionContext(ctx, service, cfg)
+					if err == nil && !result.OK {
+						err = fmt.Errorf("%s %s", result.Message, result.Hint)
 					}
-					cfg, err := v.services.Business.WebDAV.GetWebDAVConfig()
-					if err != nil {
-						v.setSettingsError(err.Error())
-						return
-					}
-					s.webdav.Password, s.hasPassword = "", cfg.HasPassword
-					s.backups = nil
-					v.setSettingsMessage(feedbackMessage{key: "settings.backup.webdav.saved"})
-				})
+					return feedbackMessage{key: "settings.backup.webdav.testSuccess"}, err
+				}, nil)
 			})
-		},
-		func(c *ui.Context) {
-			v.settingsItem(c, "settings.backup.webdav.clear", "settings.backup.webdav.clearDesc", func(c *ui.Context) {
-				v.settingsButton(c, v.text("settings.backup.webdav.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-webdav" })
+			v.settingsAccentButton(c, v.text("settings.backup.webdav.save")).Disabled(s.busy).OnClick(func() {
+				if err := v.services.Business.WebDAV.SaveWebDAVConfig(s.webdav); err != nil {
+					v.setSettingsError(err.Error())
+					return
+				}
+				cfg, err := v.services.Business.WebDAV.GetWebDAVConfig()
+				if err != nil {
+					v.setSettingsError(err.Error())
+					return
+				}
+				s.webdav.Password, s.hasPassword = "", cfg.HasPassword
+				s.backups = nil
+				v.setSettingsMessage(feedbackMessage{key: "settings.backup.webdav.saved"})
 			})
-		},
-	)
+			v.settingsDangerButton(c, v.text("settings.backup.webdav.clear")).Disabled(s.busy || v.showSettingsMessage == nil).OnClick(v.confirmClearWebDAV)
+		})
+	})
 	settingsRows(c, items...)
-	ui.Text(c, v.text("settings.backup.opml.title")).FontSize(18).Bold()
+	ui.Text(c, v.text("settings.backup.opml.title")).FontSize(18).Bold().Margin(20, 0, 0)
 	last := v.text("settings.backup.opml.never")
 	if !s.backupStatus.LastBackupAt.IsZero() {
 		last = s.backupStatus.LastBackupAt.Local().Format("2006-01-02 15:04:05")
@@ -87,7 +77,7 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 		},
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.backup.opml.save", "", func(c *ui.Context) {
-				v.settingsButton(c, v.text("settings.backup.opml.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsAccentButton(c, v.text("settings.backup.opml.save")).Disabled(s.busy).OnClick(func() {
 					if err := v.services.Business.OPMLBackup.SaveOPMLBackupConfig(opmlbackup.Config{Retention: int(s.retention)}); err != nil {
 						v.setSettingsError(err.Error())
 						return
@@ -130,17 +120,38 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 			})
 		})
 	}
-	switch s.confirmAction {
-	case "clear-webdav":
-		v.settingsConfirm(c, "settings.backup.webdav.clearDesc", func() {
-			if err := v.services.Business.WebDAV.ClearWebDAVConfig(); err != nil {
-				v.setSettingsError(err.Error())
-				return
-			}
-			s.webdav, s.hasPassword, s.backups = api.WebDAVInput{}, false, nil
-			v.setSettingsMessage(feedbackMessage{key: "settings.backup.webdav.cleared"})
-		})
+}
+
+// confirmClearWebDAV asks through the native message dialog before deleting the
+// saved WebDAV address and password; the explanation that used to sit under the
+// clear button lives in the dialog.
+func (v *runtimeView) confirmClearWebDAV() {
+	s := &v.settingsPage
+	if s.busy || v.showSettingsMessage == nil {
+		return
 	}
+	options := mygo.MessageOptions{
+		Type:          mygo.MessageWarning,
+		Title:         v.text("settings.backup.webdav.clear"),
+		Message:       v.text("settings.backup.webdav.clearDesc"),
+		Buttons:       []string{v.text("native.cancel"), v.text("settings.backup.webdav.clearConfirm")},
+		DefaultButton: 0, CancelButton: 0,
+		DestructiveButtons: []int{1},
+	}
+	result, err := v.showSettingsMessage(options)
+	if err != nil {
+		v.setSettingsError(err.Error())
+		return
+	}
+	if result.Button != 1 {
+		return
+	}
+	if err := v.services.Business.WebDAV.ClearWebDAVConfig(); err != nil {
+		v.setSettingsError(err.Error())
+		return
+	}
+	s.webdav, s.hasPassword, s.backups = api.WebDAVInput{}, false, nil
+	v.setSettingsMessage(feedbackMessage{key: "settings.backup.webdav.cleared"})
 }
 
 func (v *runtimeView) confirmCloudBackup(id, action string) {
@@ -204,17 +215,4 @@ func (v *runtimeView) reloadBackupHistory() {
 		}
 		return previous, err
 	}, func() { v.settingsPage.backups, v.settingsPage.backupStatus = backups, status })
-}
-
-func (v *runtimeView) settingsConfirm(c *ui.Context, key string, action func()) {
-	ui.Column(c.Key("settings-confirm")).FillWidth().Padding(12).Gap(8).Border(1, c.Theme().Danger).Radius(8).Children(func() {
-		ui.Text(c, v.text(key)).Wrap().Role(ui.RoleAlert)
-		if v.settingsPage.confirmID != "" {
-			ui.Text(c, v.settingsPage.confirmID).Wrap()
-		}
-		ui.Row(c).Gap(8).Children(func() {
-			v.settingsButton(c, v.text("native.cancel")).OnClick(func() { v.settingsPage.confirmAction, v.settingsPage.confirmID = "", "" })
-			v.settingsPrimaryButton(c, v.text("native.confirm")).Disabled(v.settingsPage.busy).OnClick(func() { v.settingsPage.confirmAction, v.settingsPage.confirmID = "", ""; action() })
-		})
-	})
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/clip-rss/clip/api"
 	"github.com/clip-rss/clip/internal/summary"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -62,7 +63,7 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 						return feedbackMessage{key: "settings.ai.testSuccess"}, api.TestSummaryConfigContext(ctx, service, cfg)
 					}, nil)
 				})
-				v.settingsButton(c, v.text("settings.ai.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsAccentButton(c, v.text("settings.ai.save")).Disabled(s.busy).OnClick(func() {
 					if err := v.services.Business.Summary.SaveSummaryConfig(s.ai); err != nil {
 						v.setSettingsError(err.Error())
 						return
@@ -73,7 +74,7 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 					v.refreshSummaryConfig()
 					v.setSettingsMessage(feedbackMessage{key: "settings.ai.saved"})
 				})
-				v.settingsButton(c, v.text("settings.ai.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-ai" })
+				v.settingsDangerButton(c, v.text("settings.ai.clear")).Disabled(s.busy || v.showSettingsMessage == nil).OnClick(v.confirmClearAI)
 			})
 		},
 		func(c *ui.Context) {
@@ -81,15 +82,37 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 		},
 	}
 	settingsRows(c, rows...)
-	if s.confirmAction == "clear-ai" {
-		v.settingsConfirm(c, "settings.ai.clearDesc", func() {
-			if err := v.services.Business.Summary.ClearSummaryConfig(); err != nil {
-				v.setSettingsError(err.Error())
-				return
-			}
-			s.ai, s.aiHasKey = api.SummaryConfigInput{Language: summary.Follow, MaxChars: summary.DefaultMaxChars}, false
-			v.refreshSummaryConfig()
-			v.setSettingsMessage(feedbackMessage{key: "settings.ai.cleared"})
-		})
+}
+
+// confirmClearAI asks through the native message dialog before deleting the AI
+// summary endpoint, model and API key; the explanation that used to sit under
+// the clear button lives in the dialog.
+func (v *runtimeView) confirmClearAI() {
+	s := &v.settingsPage
+	if s.busy || v.showSettingsMessage == nil {
+		return
 	}
+	options := mygo.MessageOptions{
+		Type:          mygo.MessageWarning,
+		Title:         v.text("settings.ai.clear"),
+		Message:       v.text("settings.ai.clearDesc"),
+		Buttons:       []string{v.text("native.cancel"), v.text("settings.ai.clearConfirm")},
+		DefaultButton: 0, CancelButton: 0,
+		DestructiveButtons: []int{1},
+	}
+	result, err := v.showSettingsMessage(options)
+	if err != nil {
+		v.setSettingsError(err.Error())
+		return
+	}
+	if result.Button != 1 {
+		return
+	}
+	if err := v.services.Business.Summary.ClearSummaryConfig(); err != nil {
+		v.setSettingsError(err.Error())
+		return
+	}
+	s.ai, s.aiHasKey = api.SummaryConfigInput{Language: summary.Follow, MaxChars: summary.DefaultMaxChars}, false
+	v.refreshSummaryConfig()
+	v.setSettingsMessage(feedbackMessage{key: "settings.ai.cleared"})
 }

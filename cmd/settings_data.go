@@ -22,7 +22,7 @@ func (v *runtimeView) settingsData(c *ui.Context) {
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.data.clearCache", "settings.data.clearCacheDesc", func(c *ui.Context) {
 				ui.Text(c, fmt.Sprintf("%.1f MiB", float64(s.cache.EstimatedBytes)/(1024*1024))).SingleLine()
-				v.settingsActionButton(c, "settings.data.clearCacheBtn", "settings.data.clearCacheBtn").Disabled(s.busy || s.cache.CacheCount == 0 || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("clear-cache") })
+				v.settingsActionButtonTone(c, "settings.data.clearCacheBtn", "settings.data.clearCacheBtn", settingsToneDanger).Disabled(s.busy || s.cache.CacheCount == 0 || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("clear-cache") })
 			})
 		},
 		func(c *ui.Context) {
@@ -71,7 +71,7 @@ func (v *runtimeView) settingsData(c *ui.Context) {
 		},
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.data.restore", "settings.data.restoreDesc", func(c *ui.Context) {
-				v.settingsActionButton(c, "settings.data.restoreBtn", "settings.data.restoreBtn").Disabled(s.busy || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("restore-db") })
+				v.settingsActionButtonTone(c, "settings.data.restoreBtn", "settings.data.restoreBtn", settingsToneDanger).Disabled(s.busy || v.showSettingsMessage == nil).OnClick(func() { v.confirmDataAction("restore-db") })
 			})
 		},
 		func(c *ui.Context) {

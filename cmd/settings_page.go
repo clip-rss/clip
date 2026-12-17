@@ -36,7 +36,6 @@ type settingsPageState struct {
 	retention                 float64
 	backupStatus              opmlbackup.Status
 	backups                   []opmlbackup.BackupInfo
-	confirmAction, confirmID  string
 	changelog                 string
 	changelogOpen             bool
 	changelogError            bool
@@ -92,7 +91,6 @@ func (v *runtimeView) closeSettingsPage() {
 	v.settingsPage.action = ""
 	v.settingsPage.webdav.Password = ""
 	v.settingsPage.ai.APIKey = ""
-	v.settingsPage.confirmAction, v.settingsPage.confirmID = "", ""
 	v.setSettingsMessage(feedbackMessage{})
 }
 
@@ -137,7 +135,8 @@ func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 	}
 	tab := s.tab
 	ui.Column(c.Key("settings-page")).Fill().MinHeight(0).Children(func() {
-		ui.Row(c.Key("settings-body")).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		row := ui.Row(c.Key("settings-body")).Fill().MinHeight(0).AlignItems(ui.Stretch)
+		row.Children(func() {
 			v.settingsTabs(c)
 			ui.Divider(c)
 			ui.Column(c.Key("settings-main")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
@@ -145,9 +144,15 @@ func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 				scroll.Children(func() {
 					body := ui.Column(c).FillWidth().Padding(20, 24).Gap(12)
 					if tab == "about" {
-						// Scroll children have unbounded height, so use the viewport's
-						// measured height to center the summary while retaining scrolling.
-						height := scroll.Bounds().H
+						// Scroll children have unbounded height, so center the
+						// summary in the viewport's measured height while keeping
+						// the page scrollable. The scroll is keyed by page, so
+						// the frame that first builds About has no bounds of its
+						// own: reading them would give 0, lay the summary out at
+						// the top, and jump it down a frame later, which reads as
+						// a flash. The body row holds every page and keeps its
+						// height, so take the viewport from it instead.
+						height := row.Bounds().H
 						body.MinHeight(height).Justify(ui.Center)
 						if height == 0 {
 							c.Invalidate()
@@ -192,7 +197,7 @@ func (v *runtimeView) settingsTabs(c *ui.Context) {
 		{"shortcuts", settingShortcutsIcon},
 		{"about", settingInfoIcon},
 	}
-	bar := ui.Sidebar(c.Key("settings-tabs"), &s.tab, func() {
+	ui.Sidebar(c.Key("settings-tabs"), &s.tab, func() {
 		for _, tab := range tabs {
 			chosen := tab.id == s.tab
 			// SidebarItem colors its own icon for a focused sidebar, but this
@@ -218,9 +223,6 @@ func (v *runtimeView) settingsTabs(c *ui.Context) {
 			})
 		}
 	}).Width(settingsSidebarWidth).FillHeight().Label(v.text("settings.title"))
-	if bar.Changed() {
-		s.confirmAction, s.confirmID = "", ""
-	}
 }
 
 func (v *runtimeView) settingsContent(c *ui.Context) {
@@ -349,7 +351,13 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 		key = "toolbar.focusMode"
 		family, size, line = v.settings.FocusFontFamily, v.settings.FocusFontSize, v.settings.FocusLineHeight
 	}
-	ui.Column(c.Key(key)).FillWidth().Gap(12).Children(func() {
+	section := ui.Column(c.Key(key)).FillWidth().Gap(12)
+	if focus {
+		// Keep the focus-mode block visually separate from the reading block
+		// above it, as the backup page separates its two sections.
+		section.Margin(20, 0, 0)
+	}
+	section.Children(func() {
 		ui.Text(c, v.text(key)).FontSize(18).Bold()
 		families := []string{"sans", "serif", "mono"}
 		for _, font := range v.readerFonts {
@@ -471,7 +479,7 @@ func (v *runtimeView) settingsProxy(c *ui.Context) {
 						return feedbackMessage{key: "settings.proxy.success"}, api.TestProxyContext(ctx, service, host, port)
 					}, nil)
 				})
-				v.settingsButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsAccentButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
 					host, port, err := parseProxy(s.proxyHost, s.proxyPort)
 					if err != nil {
 						v.setSettingsError(v.text("settings.proxy.error"))
