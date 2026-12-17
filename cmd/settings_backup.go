@@ -49,7 +49,7 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 		},
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.backup.webdav.save", "", func(c *ui.Context) {
-				shellButton(c, v.text("settings.backup.webdav.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsButton(c, v.text("settings.backup.webdav.save")).Disabled(s.busy).OnClick(func() {
 					if err := v.services.Business.WebDAV.SaveWebDAVConfig(s.webdav); err != nil {
 						v.setSettingsError(err.Error())
 						return
@@ -67,7 +67,7 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 		},
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.backup.webdav.clear", "settings.backup.webdav.clearDesc", func(c *ui.Context) {
-				shellButton(c, v.text("settings.backup.webdav.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-webdav" })
+				v.settingsButton(c, v.text("settings.backup.webdav.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-webdav" })
 			})
 		},
 	)
@@ -80,14 +80,14 @@ func (v *runtimeView) settingsBackup(c *ui.Context) {
 	settingsRows(c,
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.backup.opml.retention", "settings.backup.opml.retentionDesc", func(c *ui.Context) {
-				shellNumberStepper(c, "retention", &s.retention, 1, 100,
+				v.settingsNumberStepper(c, "retention", &s.retention, 1, 100,
 					v.text("settings.backup.opml.retention"),
 					v.text("native.decrease"), v.text("native.increase"), s.busy, nil)
 			})
 		},
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.backup.opml.save", "", func(c *ui.Context) {
-				shellButton(c, v.text("settings.backup.opml.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsButton(c, v.text("settings.backup.opml.save")).Disabled(s.busy).OnClick(func() {
 					if err := v.services.Business.OPMLBackup.SaveOPMLBackupConfig(opmlbackup.Config{Retention: int(s.retention)}); err != nil {
 						v.setSettingsError(err.Error())
 						return
@@ -213,8 +213,8 @@ func (v *runtimeView) settingsConfirm(c *ui.Context, key string, action func()) 
 			ui.Text(c, v.settingsPage.confirmID).Wrap()
 		}
 		ui.Row(c).Gap(8).Children(func() {
-			v.shellGlassButton(c, v.text("native.cancel")).OnClick(func() { v.settingsPage.confirmAction, v.settingsPage.confirmID = "", "" })
-			v.shellGlassPrimaryButton(c, v.text("native.confirm")).Disabled(v.settingsPage.busy).OnClick(func() { v.settingsPage.confirmAction, v.settingsPage.confirmID = "", ""; action() })
+			v.settingsButton(c, v.text("native.cancel")).OnClick(func() { v.settingsPage.confirmAction, v.settingsPage.confirmID = "", "" })
+			v.settingsPrimaryButton(c, v.text("native.confirm")).Disabled(v.settingsPage.busy).OnClick(func() { v.settingsPage.confirmAction, v.settingsPage.confirmID = "", ""; action() })
 		})
 	})
 }

@@ -235,7 +235,7 @@ func (v *runtimeView) settingsContent(c *ui.Context) {
 		cancelable = false
 	}
 	if cancelable {
-		shellButton(c, v.text("native.cancel")).OnClick(func() {
+		v.settingsButton(c, v.text("native.cancel")).OnClick(func() {
 			if v.remoteOPML.busy {
 				v.closeRemoteOPML()
 				return
@@ -377,7 +377,7 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 		if !focus {
 			items = append(items, func(c *ui.Context) {
 				v.settingsItem(c, "settings.fonts.title", "native.settingsDescriptions.fonts", func(c *ui.Context) {
-					shellButton(c, v.text("reader.settings.fontNew")).Label(v.text("settings.fonts.title")).Disabled(v.showFontWindow == nil).OnClick(func() {
+					v.settingsButton(c, v.text("reader.settings.fontNew")).Label(v.text("settings.fonts.title")).Disabled(v.showFontWindow == nil).OnClick(func() {
 						if v.showFontWindow != nil {
 							v.showFontWindow()
 						}
@@ -388,7 +388,7 @@ func (v *runtimeView) settingsReading(c *ui.Context, focus bool) {
 		items = append(items,
 			func(c *ui.Context) {
 				v.settingsItem(c, "reader.settings.fontSize", "", func(c *ui.Context) {
-					shellNumberStepper(c, "size", &number, 10, 32,
+					v.settingsNumberStepper(c, "size", &number, 10, 32,
 						v.text("reader.settings.fontSize"),
 						v.text("native.decrease"), v.text("native.increase"), false, func() {
 							v.updateAppearance(func(s *store.Settings) {
@@ -482,7 +482,7 @@ func (v *runtimeView) settingsProxy(c *ui.Context) {
 						return feedbackMessage{key: "settings.proxy.success"}, api.TestProxyContext(ctx, service, host, port)
 					}, nil)
 				})
-				shellButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsButton(c, v.text("settings.proxy.save")).Disabled(s.busy).OnClick(func() {
 					host, port, err := parseProxy(s.proxyHost, s.proxyPort)
 					if err != nil {
 						v.setSettingsError(v.text("settings.proxy.error"))

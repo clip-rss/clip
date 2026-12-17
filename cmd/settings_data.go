@@ -35,6 +35,9 @@ func (v *runtimeView) settingsData(c *ui.Context) {
 						v.openRemoteOPML()
 					}
 				}).Radius(shellButtonRadius).Label(v.text("settings.data.import")).Disabled(v.importing || s.busy).Busy(v.importing)
+				if v.settingsGlass(c) {
+					importButton = v.styleSettingsGlassControl(c, importButton)
+				}
 				if v.importing {
 					importButton.Row().Gap(6).AlignItems(ui.Center).Children(func() {
 						v.loadingIndicator(c).Size(14, 14).Shrink(0)
@@ -73,7 +76,7 @@ func (v *runtimeView) settingsData(c *ui.Context) {
 		},
 		func(c *ui.Context) {
 			v.settingsItem(c, "settings.log.title", "settings.log.desc", func(c *ui.Context) {
-				shellButton(c, v.text("settings.log.openDir")).OnClick(func() {
+				v.settingsButton(c, v.text("settings.log.openDir")).OnClick(func() {
 					if err := v.services.Business.System.OpenLogDir(); err != nil {
 						v.setSettingsError(err.Error())
 					}

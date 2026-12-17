@@ -67,13 +67,19 @@ func (v *runtimeView) settingsHelp(c *ui.Context, open, dismissed *bool, text st
 	}
 }
 
+// settingsChoice draws the choice menu in glass when the appearance setting
+// allows it, on every settings page.
 func (v *runtimeView) settingsChoice(c *ui.Context, key, description, value string, values []string, prefix string, change func(string)) {
-	v.settingsChoiceExtra(c, key, description, value, values, prefix, nil, change)
+	v.settingsChoiceStyled(c, key, description, value, values, prefix, nil, v.settingsGlass(c), change)
 }
 
 // settingsChoiceExtra is settingsChoice with extra drawn after its label, as
 // settingsItemExtra does.
 func (v *runtimeView) settingsChoiceExtra(c *ui.Context, key, description, value string, values []string, prefix string, extra func(*ui.Context), change func(string)) {
+	v.settingsChoiceStyled(c, key, description, value, values, prefix, extra, v.settingsGlass(c), change)
+}
+
+func (v *runtimeView) settingsChoiceStyled(c *ui.Context, key, description, value string, values []string, prefix string, extra func(*ui.Context), glass bool, change func(string)) {
 	labels := make([]string, len(values))
 	selected := value
 	for i, item := range values {
@@ -108,13 +114,16 @@ func (v *runtimeView) settingsChoiceExtra(c *ui.Context, key, description, value
 		}
 	}
 	v.settingsItemExtra(c, key, description, extra, func(c *ui.Context) {
-		ui.MenuButton(c.Key("choice"), selected, func(m *ui.Menu) {
+		button := ui.MenuButton(c.Key("choice"), selected, func(m *ui.Menu) {
 			for i, label := range labels {
 				if m.Item(label).Checked(values[i] == value).Chosen() {
 					change(values[i])
 				}
 			}
 		}).Radius(shellButtonRadius).Shrink(1).MinWidth(0).Label(v.text(key)).Tooltip(selected)
+		if glass {
+			v.styleSettingsGlassControl(c, button)
+		}
 	})
 }
 

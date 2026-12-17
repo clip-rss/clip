@@ -35,6 +35,43 @@ func (v *runtimeView) shellGlassButton(c *ui.Context, label string) ui.Element {
 	return styleShellGlassButton(c, ui.Button(c, label), v.readerMaterial())
 }
 
+// settingsGlass reports whether settings pages draw their controls in glass.
+// The appearance setting drives it, and Reduce Transparency keeps the theme's
+// own surfaces, as the reader toolbars do.
+func (v *runtimeView) settingsGlass(c *ui.Context) bool {
+	return v.settings.LiquidGlass && !c.Preferences().ReduceTransparency
+}
+
+// styleSettingsGlassControl turns a themed control into a pane of glass: it
+// loses its own fill so the material is not hidden, and takes the same faint
+// rim and drop shadow as the shell's other glass controls. Layout, text and
+// the pointer's hover and press stay with the control.
+func (v *runtimeView) styleSettingsGlassControl(c *ui.Context, control ui.Element) ui.Element {
+	return styleShellGlassSurface(c, control.Background(ui.Transparent)).Material(v.readerMaterial())
+}
+
+// settingsButton draws a settings-page button: glass when the appearance
+// preference allows it, otherwise the theme's regular button.
+func (v *runtimeView) settingsButton(c *ui.Context, label string) ui.Element {
+	if v.settingsGlass(c) {
+		return v.shellGlassButton(c, label)
+	}
+	return shellButton(c, label)
+}
+
+// settingsPrimaryButton is settingsButton's accent-filled counterpart, used by
+// the pages' inline confirm strips.
+func (v *runtimeView) settingsPrimaryButton(c *ui.Context, label string) ui.Element {
+	if v.settingsGlass(c) {
+		// An active window's primary button has no border of its own; the glass
+		// rim would make the button 2 DIP larger, so it comes out of the
+		// padding and the strip keeps its size when the material changes.
+		theme := c.Theme()
+		return v.shellGlassPrimaryButton(c, label).Padding(theme.Space(1.5)-1, theme.Space(3.5)-1)
+	}
+	return shellPrimaryButton(c, label)
+}
+
 func styleShellGlassButton(c *ui.Context, button ui.Element, material ui.Material) ui.Element {
 	button = styleShellGlassSurface(c, button).Transition(shellColorMotion()).Material(material)
 	return shellButtonMotion(button, shellPressScale)

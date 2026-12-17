@@ -44,7 +44,7 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 		func(c *ui.Context) {
 			maxChars := float64(s.ai.MaxChars)
 			v.settingsItem(c, "settings.ai.maxChars", "settings.ai.maxCharsDesc", func(c *ui.Context) {
-				shellNumberStepper(c, "ai-max-chars", &maxChars, 0, summary.DefaultMaxChars,
+				v.settingsNumberStepper(c, "ai-max-chars", &maxChars, 0, summary.DefaultMaxChars,
 					v.text("settings.ai.maxChars"), v.text("native.decrease"), v.text("native.increase"), s.busy,
 					func() {
 						// 0 表示不限制；正的中间值按保存规则就近规整（如 1 → 1000）。
@@ -62,7 +62,7 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 						return feedbackMessage{key: "settings.ai.testSuccess"}, api.TestSummaryConfigContext(ctx, service, cfg)
 					}, nil)
 				})
-				shellButton(c, v.text("settings.ai.save")).Disabled(s.busy).OnClick(func() {
+				v.settingsButton(c, v.text("settings.ai.save")).Disabled(s.busy).OnClick(func() {
 					if err := v.services.Business.Summary.SaveSummaryConfig(s.ai); err != nil {
 						v.setSettingsError(err.Error())
 						return
@@ -73,7 +73,7 @@ func (v *runtimeView) settingsAI(c *ui.Context) {
 					v.refreshSummaryConfig()
 					v.setSettingsMessage(feedbackMessage{key: "settings.ai.saved"})
 				})
-				shellButton(c, v.text("settings.ai.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-ai" })
+				v.settingsButton(c, v.text("settings.ai.clear")).Disabled(s.busy).OnClick(func() { s.confirmAction = "clear-ai" })
 			})
 		},
 		func(c *ui.Context) {

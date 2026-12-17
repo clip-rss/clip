@@ -44,7 +44,7 @@ func (v *runtimeView) settingsAbout(c *ui.Context) {
 				key := "settings.about.links." + link.key
 				var button ui.Element
 				if link.key == "changelog" {
-					button = v.settingsActionButton(c.Key(link.key), "native.viewChangelog", key).Disabled(v.settingsPage.busy).OnClick(v.openChangelog)
+					button = v.settingsActionButtonSolid(c.Key(link.key), "native.viewChangelog", key).Disabled(v.settingsPage.busy).OnClick(v.openChangelog)
 				} else {
 					button = shellButton(c.Key(link.key), v.text(key)).OnClick(func() { v.openAboutURL(c, link.url) })
 				}
@@ -59,7 +59,7 @@ func (v *runtimeView) settingsAbout(c *ui.Context) {
 		if checking {
 			checkLabel = "updater.checking"
 		}
-		shellButton(c, v.text(checkLabel)).Margin(8, 0, 0).
+		v.settingsButton(c, v.text(checkLabel)).Margin(8, 0, 0).
 			Disabled(checking || v.services.Business.System.CheckUpdateFn == nil).OnClick(v.services.Business.System.CheckForUpdates)
 		ui.Text(c, v.text("settings.about.copyright")).FontSize(11).TextColor(c.Theme().TextMuted).Margin(8, 0, 0)
 	})
@@ -116,7 +116,7 @@ func (v *runtimeView) changelogDialog(c *ui.Context) {
 						v.loadingIndicator(c).Size(24, 24).AlignSelf(ui.Center).Role(ui.RoleStatus).Label(v.text("native.settingsWorking"))
 					case s.changelogError:
 						ui.Text(c, v.text("settings.about.changelogError")).TextColor(c.Theme().Danger).Wrap()
-						shellButton(c, v.text("native.retry")).OnClick(v.openChangelog)
+						v.settingsButton(c, v.text("native.retry")).OnClick(v.openChangelog)
 					case strings.TrimSpace(s.changelog) == "":
 						ui.Text(c, v.text("reader.noContent")).TextColor(c.Theme().TextMuted)
 					default:
