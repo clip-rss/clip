@@ -83,8 +83,15 @@ func (v *runtimeView) renderToastViewport(c *ui.Context) {
 			case "warning":
 				accent = theme.Warning
 			}
+			// A soft drop shadow lifts the toast off the list/reader content it
+			// floats over; the dark theme needs a heavier shadow to read.
+			shadow := ui.RGBA(0, 0, 0, 0.16)
+			if theme.Dark {
+				shadow = ui.RGBA(0, 0, 0, 0.45)
+			}
 			parts.Root.Row().Width(min(480, width-24)).Padding(12, 14).Gap(8).Radius(8).
 				Background(theme.Background.Mix(accent, 0.12)).Border(1, theme.Background.Mix(accent, 0.4)).
+				Shadow(0, 4, 16, 0, shadow).
 				Role(role).Label(toast.Title).Transition(shellFadeMotion()).Children(func() {
 				ui.Text(c, toast.Title).Grow(1).MinWidth(0).Wrap().MaxLines(3).Tooltip(toast.Title).FontSize(13).LineHeight(1.5).TextColor(theme.Text)
 				parts.CloseButton().Width(22).Height(22).Shrink(0).Label(v.text("reader.lightbox.close")).Children(func() {

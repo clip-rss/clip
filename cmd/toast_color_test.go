@@ -39,6 +39,45 @@ func TestToastColorsIgnoreThemeAccent(t *testing.T) {
 	}
 }
 
+// A floating toast over list/reader content needs a shadow so it reads as
+// above the page rather than pasted onto it.
+func TestToastCastsShadowBelowItsEdge(t *testing.T) {
+	v := &runtimeView{settings: store.Settings{Language: "zh"}}
+	const title = "可用字体共 3 个"
+	tt := ui.NewTester(func(c *ui.Context) {
+		theme := shellThemeAccent("light", false, "blue")
+		v.applyWindowPreferences(c, &theme)
+		ui.Column(c).Fill().Children(func() {})
+		c.AddToast(ui.Toast{ID: "probe", Title: title, Type: "info", Timeout: -1})
+		v.renderToastViewport(c)
+	}, 400, 300)
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+
+	var bounds ui.Rect
+	found := false
+	for _, node := range tt.AccessAll() {
+		if node.Role == ui.RoleStatus && node.Name == title {
+			bounds, found = node.Bounds, true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("toast was not rendered")
+	}
+	luminance := func(x, y float32) float64 {
+		r, g, b, _ := tt.Image().At(int(x), int(y)).RGBA()
+		return 0.299*float64(r>>8) + 0.587*float64(g>>8) + 0.114*float64(b>>8)
+	}
+	x := bounds.X + bounds.W/2
+	edge := luminance(x, bounds.Y+bounds.H+8) // just below the toast: the shadow
+	bg := luminance(x, 8)                     // empty window background above it
+	if edge >= bg-6 {
+		t.Fatalf("toast casts no shadow below its edge: edge %.1f, background %.1f", edge, bg)
+	}
+}
+
 // Kinds still tell apart information, success and failure.
 func TestToastKindsKeepDistinctColors(t *testing.T) {
 	images := map[string][]byte{}
