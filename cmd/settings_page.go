@@ -170,6 +170,36 @@ func (v *runtimeView) nativeSettingsFields(c *ui.Context) {
 // settingsTabIconSize is the icon each page shows in the settings sidebar.
 const settingsTabIconSize float32 = 16
 
+// settingsNewBadge is the tag the About tab shows to the right of its label
+// while an update is available. It is the same in every language.
+const settingsNewBadge = "NEW"
+
+// settingsNewBadgeSize is the font size of the tag and its pill height.
+const (
+	settingsNewBadgeFontSize float32 = 10
+	settingsNewBadgeHeight   float32 = 15
+	settingsNewBadgePadX     float32 = 5
+	// settingsNewBadgeLift raises the tag's text above the line box's
+	// middle: its capitals sit on the baseline, whose descent would
+	// otherwise leave them low in the pill.
+	settingsNewBadgeLift float32 = 2.5
+)
+
+// drawSettingsNewBadge paints the tag to the right of a sidebar row's label.
+// The row draws the label itself, so the tag measures the text to sit
+// immediately after it.
+func drawSettingsNewBadge(p *ui.Painter, theme *ui.Theme, row ui.Rect, iconLeft float32, label string) {
+	labelW, _ := p.MeasureText(0, ui.Span{Text: label, Size: theme.FontSize})
+	textW, textH := p.MeasureText(0, ui.Span{Text: settingsNewBadge, Size: settingsNewBadgeFontSize, Weight: 700})
+	width := textW + 2*settingsNewBadgePadX
+	x := row.X + iconLeft + settingsTabIconSize + theme.Space(2) + labelW + theme.Space(1)
+	y := row.Y + (row.H-settingsNewBadgeHeight)/2
+	p.Fill(ui.Rect{X: x, Y: y, W: width, H: settingsNewBadgeHeight}, theme.Danger, settingsNewBadgeHeight/2)
+	p.RichText(x+settingsNewBadgePadX, y+(settingsNewBadgeHeight-textH)/2-settingsNewBadgeLift, 0, ui.Span{
+		Text: settingsNewBadge, Size: settingsNewBadgeFontSize, Weight: 700, Color: ui.RGB(255, 255, 255),
+	})
+}
+
 // settingsTabs lists the settings pages on the left. It is MyGo's Sidebar, so
 // the pointer, the arrows, Home, End and typing choose a page, and assistive
 // technology reads a tree. The chosen page takes the accent color of the
@@ -198,6 +228,7 @@ func (v *runtimeView) settingsTabs(c *ui.Context) {
 		{"about", settingInfoIcon},
 	}
 	ui.Sidebar(c.Key("settings-tabs"), &s.tab, func() {
+		updateAvailable := v.updater != nil && v.updater.updateAvailable
 		for _, tab := range tabs {
 			chosen := tab.id == s.tab
 			// SidebarItem colors its own icon for a focused sidebar, but this
@@ -208,18 +239,25 @@ func (v *runtimeView) settingsTabs(c *ui.Context) {
 			// Draw rather than DrawOver: SidebarItem keeps the focus ring in
 			// its DrawOver slot, and there is one slot.
 			iconLeft := theme.Space(2)
-			item := ui.SidebarItem(c, tab.id, nil, v.text("settings.tabs."+tab.id)).
+			label := v.text("settings.tabs." + tab.id)
+			item := ui.SidebarItem(c, tab.id, nil, label).
 				PaddingLeft(iconLeft + settingsTabIconSize + theme.Space(2))
 			iconColor := theme.Accent
 			if chosen {
 				item.Background(theme.Accent).TextColor(theme.AccentText)
 				iconColor = theme.AccentText
 			}
+			if updateAvailable && tab.id == "about" {
+				item.Description(label + " · " + v.text("updater.updateAvailable"))
+			}
 			item.Draw(func(p *ui.Painter, r ui.Rect) {
 				p.Icon(tab.icon, ui.Rect{
 					X: r.X + iconLeft, Y: r.Y + (r.H-settingsTabIconSize)/2,
 					W: settingsTabIconSize, H: settingsTabIconSize,
 				}, iconColor)
+				if updateAvailable && tab.id == "about" {
+					drawSettingsNewBadge(p, theme, r, iconLeft, label)
+				}
 			})
 		}
 	}).Width(settingsSidebarWidth).FillHeight().Label(v.text("settings.title"))
