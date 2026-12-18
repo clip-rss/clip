@@ -119,8 +119,17 @@ func fontFilesSummary(files []api.FontFile) string {
 	return strings.Join(parts, " · ")
 }
 
+// fontActionButton draws a font library button: glass when the appearance
+// preference allows it, matching the settings window's controls, and the
+// theme's regular button otherwise.
 func (v *runtimeView) fontActionButton(c *ui.Context, label string, loading bool) ui.Element {
-	button := shellButton(c, label).Busy(loading)
+	var button ui.Element
+	if v.settingsGlass(c) {
+		button = v.shellGlassButton(c, label)
+	} else {
+		button = shellButton(c, label)
+	}
+	button = button.Busy(loading)
 	if loading {
 		button.Row().Gap(6).AlignItems(ui.Center).Children(func() {
 			v.loadingIndicator(c).Size(14, 14).Shrink(0)

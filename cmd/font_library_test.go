@@ -342,6 +342,51 @@ func TestFontPreviewLoadsBeforeOpeningAndRejectsClosedWindowResult(t *testing.T)
 	}
 }
 
+// fontLibraryGlassTester renders the font library dialog on the light theme so
+// each action button's pixels can be compared across appearance modes.
+func fontLibraryGlassTester(t *testing.T, v *runtimeView, reduce bool) *ui.Tester {
+	t.Helper()
+	theme := shellTheme("light", false)
+	return ui.NewTesterWith(func(c *ui.Context) {
+		c.SetTheme(&theme)
+		ui.Box(c).Fill().Background(theme.Background).Children(func() { v.fontLibraryControls(c) })
+	}, 680, 1000, ui.TesterOptions{Preferences: ui.Preferences{ReduceTransparency: reduce, TextScale: 1}})
+}
+
+// TestFontLibraryControlsAdoptGlass checks that every button in the font
+// library dialog — refresh, preview, download, apply, open folder and delete —
+// follows the appearance preference: glass when it is on, the theme's solid
+// button when it is off or Reduce Transparency is requested.
+func TestFontLibraryControlsAdoptGlass(t *testing.T) {
+	v, _ := actionFixture(t)
+	v.settings.Language, v.settings.Theme = "en", "light"
+	v.fontDirectory = filepath.Join(filepath.Dir(v.services.Store.Path()), "fonts")
+	installed := api.FontDef{ID: "installed-font", Name: "Installed Font", Preview: "preview.png", License: "SIL OFL 1.1"}
+	available := api.FontDef{ID: "available-font", Name: "Available Font", Preview: "preview.png", Files: []api.FontFile{{Format: "ttf", Size: 1 << 20}}}
+	v.fonts = []api.FontDef{installed, available}
+	if err := os.MkdirAll(filepath.Join(v.fontDirectory, installed.ID), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(v.fontDirectory, installed.ID, "Regular.ttf"), goregular.TTF, 0644); err != nil {
+		t.Fatal(err)
+	}
+	v.reloadReaderFonts()
+	v.settings.LiquidGlass = true
+	glass, reduced := fontLibraryGlassTester(t, v, false), fontLibraryGlassTester(t, v, true)
+	v.settings.LiquidGlass = false
+	solid := fontLibraryGlassTester(t, v, false)
+	for _, probe := range []settingsGlassProbe{
+		{ui.RoleButton, "settings.fonts.refresh"},
+		{ui.RoleButton, "settings.fonts.preview"},
+		{ui.RoleButton, "settings.fonts.download"},
+		{ui.RoleButton, "native.fontApply"},
+		{ui.RoleButton, "settings.fonts.openDir"},
+		{ui.RoleButton, "native.fontDelete"},
+	} {
+		assertSettingsGlassControl(t, v, glass, solid, reduced, probe, true)
+	}
+}
+
 func TestFontLibraryLinksOpenOnceAndExposeBrowserFailure(t *testing.T) {
 	v, _ := actionFixture(t)
 	v.settings.Language = "zh"

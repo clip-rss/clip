@@ -165,13 +165,13 @@ func (v *runtimeView) installedFontCards(c *ui.Context, installed []fonts.Instal
 				if catalog.Preview != "" {
 					v.fontActionButton(c.Key("preview"), v.text("settings.fonts.preview"), v.fontPreviewBusy && v.fontPreviewID == font.id).Disabled(v.fontPreviewBusy).OnClick(func() { v.loadFontPreview(font.id) })
 				}
-				shellButton(c, v.text("native.fontApply")).Disabled(font.family == "").OnClick(func() { v.chooseReaderFont(font.id) })
-				shellButton(c, v.text("settings.fonts.openDir")).OnClick(func() {
+				v.settingsButton(c, v.text("native.fontApply")).Disabled(font.family == "").OnClick(func() { v.chooseReaderFont(font.id) })
+				v.settingsButton(c, v.text("settings.fonts.openDir")).OnClick(func() {
 					if err := v.services.Business.Fonts.OpenFontDirectory(font.id); err != nil {
 						v.fontError = err.Error()
 					}
 				})
-				shellButton(c, v.text("native.fontDelete")).Disabled(v.fontLoading).OnClick(func() {
+				v.settingsButton(c, v.text("native.fontDelete")).Disabled(v.fontLoading).OnClick(func() {
 					if err := v.services.Business.Fonts.DeleteFont(font.id); err != nil {
 						v.fontError = err.Error()
 						return
