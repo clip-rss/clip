@@ -138,3 +138,31 @@ func TestExtractGBKPage(t *testing.T) {
 		t.Errorf("GBK 正文未正确转码，得到：%s", got)
 	}
 }
+
+// TestExtractUTF8PageWithLateMetaCharset 覆盖少数派（sspai.com）全文乱码
+// （GitHub issue #9）：页面开头是一大段纯 ASCII 脚本，<meta charset="utf-8">
+// 落在 1024 字节嗅探窗口之外。charset.NewReader 看不到声明、前 1 KiB 又全是
+// ASCII，就把整页 UTF-8 当成 windows-1252 解码，中文全文成了「ç¼–æ³¨」式乱码。
+func TestExtractUTF8PageWithLateMetaCharset(t *testing.T) {
+	pad := strings.Repeat("<script>tracker();</script>", 64)
+	page := `<!doctype html><html><head>` + pad + `
+<meta charset="utf-8"><title>编码</title></head><body><article>
+<p>这是一段中文正文，用于验证编码嗅探不会误判 UTF-8 页面。</p>
+<p>第二段补足长度，避免提取器判定内容过短。</p>
+</article></body></html>`
+
+	if i := strings.Index(page, "<meta charset"); i <= 1024 {
+		t.Fatalf("meta charset 位于 %d 字节，必须落在 1024 字节嗅探窗口之外", i)
+	}
+
+	got, err := Extract([]byte(page), "https://sspai.com/post/1")
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	if !strings.Contains(got, "这是一段中文正文") {
+		t.Errorf("UTF-8 正文被错误解码，得到：%s", got)
+	}
+	if strings.Contains(got, "ç") {
+		t.Errorf("正文仍含 windows-1252 误判产生的乱码：%s", got)
+	}
+}

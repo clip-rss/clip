@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	readability "codeberg.org/readeck/go-readability/v2"
 	"golang.org/x/net/html/charset"
@@ -37,14 +38,18 @@ func Extract(page []byte, pageURL string) (string, error) {
 		return "", ErrNoContent
 	}
 
-	var input io.Reader
-	// charset.NewReader 依次看 BOM、<meta charset> 与内容嗅探。只有遇到无法识别的
-	// 编码名才报错，此时退回原始字节——绝大多数页面本就是 UTF-8。
-	decoded, err := charset.NewReader(bytes.NewReader(page), "text/html")
-	if err != nil {
-		input = bytes.NewReader(page)
-	} else {
-		input = decoded
+	var input io.Reader = bytes.NewReader(page)
+	// 整页是合法 UTF-8 时直接用原始字节，不做编码嗅探。charset.NewReader 只
+	// 检查前 1024 字节的 <meta charset>：少数派等站点的页头是一大段纯 ASCII
+	// 脚本，<meta charset="utf-8"> 落在 1 KiB 之外时会被误判为 windows-1252，
+	// 整页中文解成乱码（GitHub issue #9）。字节非法 UTF-8 时才交给嗅探，
+	// 由 BOM / <meta charset> 识别 GBK 等编码。
+	if !utf8.Valid(page) {
+		// charset.NewReader 依次看 BOM、<meta charset> 与内容嗅探。只有遇到无法识别的
+		// 编码名才报错，此时退回原始字节。
+		if decoded, err := charset.NewReader(bytes.NewReader(page), "text/html"); err == nil {
+			input = decoded
+		}
 	}
 
 	article, err := readability.FromReader(input, parseBase(pageURL))
