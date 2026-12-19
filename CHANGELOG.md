@@ -1,3 +1,49 @@
+## 0.11.0
+
+#### 2026-12-19
+
+### 新增
+- 正文栏新增 AI 文章摘要
+- 文章列表栏新增回到顶部按钮
+- 侧栏文件夹右键菜单新增「刷新文件夹内订阅」
+
+### 修复
+- 修复某些站点「获取原文」出现乱码的问题
+- 修复 macOS 更新包因 AppleDouble 元数据导致签名失效的问题
+
+### 优化
+- 设置、字体库、阅读设定弹层等控件接入液态玻璃效果
+- 移除阅读背景配色选项与单源时的批量删除菜单项
+- 部分 UI 优化
+
+### New Features
+- Added AI article summaries in the reader
+- Added a back-to-top button to the article list
+- Folders now offer "Refresh feeds in folder" in the sidebar context menu
+
+### Bug Fixes
+- Fixed garbled full-text extraction on some sites
+- Fixed macOS update zips having invalid signatures due to AppleDouble metadata
+
+### Improvements
+- Applied liquid glass to settings, font library and reading settings popover controls
+- Removed the reading background option and the batch-delete menu item for a single feed
+- Miscellaneous UI polish
+
+### 新增
+- 正文欄新增 AI 文章摘要
+- 文章列表欄新增回到頂部按鈕
+- 側欄資料夾右鍵選單新增「重新整理資料夾內訂閱」
+
+### 修復
+- 修正某些站點「取得原文」出現亂碼的問題
+- 修正 macOS 更新套件因 AppleDouble 中繼資料導致簽章失效的問題
+
+### 優化
+- 設定、字型庫、閱讀設定彈出面板等控制項套用液態玻璃效果
+- 移除閱讀背景配色選項與單一訂閱源時的批次刪除選單項目
+- 部分 UI 最佳化
+
 ## 0.10.0
 
 #### 2026-12-13
