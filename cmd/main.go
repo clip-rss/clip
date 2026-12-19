@@ -390,6 +390,7 @@ func run() (result error) {
 			Endpoint: updateEndpoint, CurrentVersion: services.Business.System.Version(),
 			Platform: runtime.GOOS, Arch: runtime.GOARCH, Directory: filepath.Join(paths.Root, "updates")}, host, restartArgs)
 		view.updater.show = children.showUpdates
+		view.updater.close = children.closeUpdates
 		if *reviewOrigin != "" {
 			view.updater.restartArgs = append(view.updater.restartArgs, "-review-origin", *reviewOrigin)
 		}

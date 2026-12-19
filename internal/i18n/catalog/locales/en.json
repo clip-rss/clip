@@ -701,6 +701,7 @@
     "releaseNotes": "Release notes",
     "noReleaseNotes": "No release notes were provided.",
     "githubReleases": "Go to GitHub Releases",
+    "later": "Later",
     "downloading": "Downloading Update",
     "startingDownload": "Starting download…",
     "downloadProgress": "{{pct}}% · {{written}} of {{total}}",

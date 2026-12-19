@@ -283,6 +283,31 @@ func TestNativeUpdateDialogShowsReleaseMetadataAndMarkdown(t *testing.T) {
 	}
 }
 
+func TestNativeUpdateDialogLaterButtonClosesWindow(t *testing.T) {
+	for _, language := range []string{"zh", "zh-TW", "en"} {
+		t.Run(language, func(t *testing.T) {
+			view := &runtimeView{settings: store.Settings{Language: language, LiquidGlass: true}}
+			controller := newNativeUpdates(context.Background(), view, &nativeupdate.Service{CurrentVersion: "0.9.0"},
+				clipruntime.HostFuncs{UpdateFn: func(context.Context, func()) error { return nil }}, nil)
+			defer controller.Close()
+			controller.finishCheck(&nativeupdate.Release{Version: "0.10.0"}, nil)
+			closed := 0
+			controller.close = func() { closed++ }
+			tt := ui.NewTester(func(c *ui.Context) { childWindowContent(c, "native.updateTitle", controller.render) }, 520, 372)
+			label := view.text("updater.later")
+			if err := tt.Click(label); err != nil {
+				t.Fatalf("later action %q is not reachable: %v", label, err)
+			}
+			if closed != 1 {
+				t.Fatalf("later button closed the window %d times, want 1", closed)
+			}
+			if controller.release == nil || controller.state != "updater.updateAvailable" {
+				t.Fatal("later button discarded the available update")
+			}
+		})
+	}
+}
+
 func TestUpdaterRejectsUnavailableHostAndKeepsVerifiedDownload(t *testing.T) {
 	root := t.TempDir()
 	dir, err := os.MkdirTemp(root, ".clip-download-")

@@ -67,6 +67,12 @@ func (w *childWindows) showUpdates() {
 	}
 }
 
+func (w *childWindows) closeUpdates() {
+	if w.updates != nil && !w.updates.IsDestroyed() {
+		w.updates.Close()
+	}
+}
+
 func (w *childWindows) showRemoteOPML() {
 	w.open(&w.remoteOPML, "native.remoteOPMLTitle", w.view.remoteOPMLFields)
 }

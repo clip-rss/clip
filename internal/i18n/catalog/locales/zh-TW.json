@@ -700,6 +700,7 @@
     "releaseNotes": "更新內容",
     "noReleaseNotes": "此版本未提供更新內容。",
     "githubReleases": "前往 GitHub Releases",
+    "later": "稍後再說",
     "downloading": "正在下載更新",
     "startingDownload": "開始下載…",
     "downloadProgress": "{{pct}}% · {{written}} / {{total}}",

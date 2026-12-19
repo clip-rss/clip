@@ -28,7 +28,7 @@ type nativeUpdateController struct {
 	host                         clipruntime.Host
 	gate                         clipruntime.RequestController
 	work                         lifetime.Group
-	show, quit                   func()
+	show, close, quit            func()
 	state, errorKey, errorDetail string
 	busy                         bool
 	manualCheck                  bool
@@ -422,6 +422,11 @@ func (u *nativeUpdateController) renderRelease(c *ui.Context) {
 func (u *nativeUpdateController) renderActions(c *ui.Context) {
 	v := u.view
 	ui.Row(c).FillWidth().Shrink(0).Wrap().Gap(8).Justify(ui.End).Children(func() {
+		v.shellGlassButton(c, v.text("updater.later")).OnClick(func() {
+			if u.close != nil {
+				u.close()
+			}
+		})
 		if u.busy {
 			v.shellGlassButton(c, v.text("native.cancel")).OnClick(u.cancelOperation)
 		}
