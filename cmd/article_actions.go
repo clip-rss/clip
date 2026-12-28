@@ -10,6 +10,7 @@ import (
 )
 
 func (v *runtimeView) reloadCounts() {
+	v.bumpStateVersion()
 	feeds, err := v.services.Business.Feeds.ListFeedsWithUnread()
 	if err != nil {
 		v.status = err.Error()

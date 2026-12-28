@@ -960,3 +960,72 @@ func TestToStoreItemMapping(t *testing.T) {
 		t.Errorf("empty categories = %q, want empty", got)
 	}
 }
+
+type gatedFetcher struct {
+	started chan string
+	release chan struct{}
+}
+
+func (g *gatedFetcher) FetchFeed(ctx context.Context, url string) (*fetcher.ParsedFeed, *fetcher.FetchResult, error) {
+	g.started <- url
+	<-g.release
+	return &fetcher.ParsedFeed{}, &fetcher.FetchResult{StatusCode: 200}, nil
+}
+
+func (g *gatedFetcher) FetchFeedForce(ctx context.Context, url string) (*fetcher.ParsedFeed, *fetcher.FetchResult, error) {
+	return g.FetchFeed(ctx, url)
+}
+
+func (g *gatedFetcher) ResolveFavicon(context.Context, string, string) string { return "" }
+
+func TestRefreshingEventOnlyEmittedAfterSlotAcquired(t *testing.T) {
+	st := newFakeStore()
+	st.addFeed(store.Feed{ID: 1, URL: "u1", Status: "active", UpdateInterval: 30})
+	st.addFeed(store.Feed{ID: 2, URL: "u2", Status: "active", UpdateInterval: 30})
+	ft := &gatedFetcher{started: make(chan string, 2), release: make(chan struct{})}
+	em := &fakeEmitter{}
+	s := New(st, ft, WithEmitter(em), WithConfig(Config{Concurrency: 1}))
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = s.RefreshAll(context.Background())
+	}()
+
+	select {
+	case <-ft.started:
+	case <-time.After(time.Second):
+		t.Fatal("first fetch did not start")
+	}
+	// Give the waiting refresh goroutine time to reach the slot queue.
+	time.Sleep(50 * time.Millisecond)
+	em.mu.Lock()
+	refreshing := 0
+	for _, event := range em.events {
+		if event.name == FeedRefreshingEvent {
+			refreshing++
+		}
+	}
+	em.mu.Unlock()
+	if refreshing != 1 {
+		t.Fatalf("refreshing events while one slot is busy = %d, want 1", refreshing)
+	}
+
+	close(ft.release)
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("refresh did not finish")
+	}
+	em.mu.Lock()
+	refreshing = 0
+	for _, event := range em.events {
+		if event.name == FeedRefreshingEvent {
+			refreshing++
+		}
+	}
+	em.mu.Unlock()
+	if refreshing != 2 {
+		t.Fatalf("total refreshing events = %d, want 2", refreshing)
+	}
+}

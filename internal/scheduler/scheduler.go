@@ -406,11 +406,13 @@ func (s *Scheduler) refreshConcurrently(ctx context.Context, feeds []store.Feed,
 
 // refreshFeed 抓取并持久化单个订阅源，更新其状态与退避计数。
 func (s *Scheduler) refreshFeed(ctx context.Context, feed store.Feed, force bool) RefreshResult {
-	defer s.emitter.Emit(FeedRefreshFinishedEvent, map[string]any{"feedId": feed.ID})
-	s.emitter.Emit(FeedRefreshingEvent, map[string]any{
-		"feedId": feed.ID,
-	})
 	res := RefreshResult{FeedID: feed.ID}
+	refreshing := false
+	defer func() {
+		if refreshing {
+			s.emitter.Emit(FeedRefreshFinishedEvent, map[string]any{"feedId": feed.ID})
+		}
+	}()
 	releaseFeed, err := s.acquireFeed(ctx, feed.ID)
 	if err != nil {
 		res.Err = err
@@ -439,6 +441,12 @@ func (s *Scheduler) refreshFeed(ctx context.Context, feed store.Feed, force bool
 		res.Err = ErrOffline
 		return res
 	}
+	// 只有真正拿到抓取额度后才通知 UI，避免批量刷新时把所有等待中的源
+	// 一次性标成“刷新中”。
+	refreshing = true
+	s.emitter.Emit(FeedRefreshingEvent, map[string]any{
+		"feedId": feed.ID,
+	})
 
 	var parsed *fetcher.ParsedFeed
 	var fetchRes *fetcher.FetchResult

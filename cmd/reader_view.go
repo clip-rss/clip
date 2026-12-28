@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/clip-rss/clip/api"
@@ -51,6 +52,11 @@ type runtimeView struct {
 	appearanceChanged     func()
 	refreshing            bool
 	refreshingFeeds       map[int64]bool
+	reloadMu              sync.Mutex
+	reloadTimer           *time.Timer
+	reloadGeneration      uint64
+	reloadSelectedID      int64
+	stateVersion          uint64
 	multiSelect           bool
 	selectedFeeds         map[int64]bool
 	forceRefresh          func()

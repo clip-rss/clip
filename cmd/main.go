@@ -234,7 +234,7 @@ func run() (result error) {
 							view.status += "\n" + result.Err.Error()
 						}
 					}
-					view.reloadBusinessState()
+					view.scheduleBusinessReload()
 					if *smokeRefresh {
 						refreshFailed.Store(failed)
 						refreshed.Store(true)
@@ -415,9 +415,6 @@ func run() (result error) {
 		}
 		unsubscribe := services.Events.Subscribe(ctx, host, func(name string, payload any) {
 			view.businessEvent(name, payload)
-			if err := services.SyncBadge(ctx); err != nil {
-				log.Printf("badge: %v", err)
-			}
 		})
 		if err := services.SyncBadge(ctx); err != nil {
 			log.Printf("badge: %v", err)

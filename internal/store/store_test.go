@@ -822,6 +822,79 @@ func TestApplyFeedRefreshRollsBackOnWriteFailure(t *testing.T) {
 	}
 }
 
+func TestApplyFeedRefreshTrimsCandidatesBeforeInsertAndRemembersKeys(t *testing.T) {
+	st := setupTestDB(t)
+	feed := &Feed{URL: "https://example.com/feed", Title: "feed", UpdateInterval: 30, MaxItems: 3, Status: "active"}
+	if err := st.CreateFeed(feed); err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
+	existing := &Item{FeedID: feed.ID, Title: "existing", URL: "https://example.com/existing", PublishedAt: base.Add(time.Hour)}
+	if err := st.CreateItem(existing); err != nil {
+		t.Fatal(err)
+	}
+	makeCandidate := func(title string, hours int) RefreshItem {
+		return RefreshItem{
+			Item: &Item{FeedID: feed.ID, Title: title, URL: "https://example.com/" + title, PublishedAt: base.Add(time.Duration(hours) * time.Hour)},
+			Keys: []string{"guid:" + title, "url:https://example.com/" + title},
+		}
+	}
+	checkedAt := base.Add(6 * time.Hour)
+	created, err := st.ApplyFeedRefresh(feed.ID, checkedAt, []RefreshItem{
+		makeCandidate("oldest", 2),
+		makeCandidate("newest", 5),
+		makeCandidate("middle", 3),
+		makeCandidate("second", 4),
+	}, feed.MaxItems)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(created) != 3 {
+		t.Fatalf("created items = %d, want 3", len(created))
+	}
+	for _, item := range created {
+		if item.Title == "oldest" {
+			t.Fatal("candidate beyond maxItems was inserted and reported as new")
+		}
+	}
+	var titles []string
+	rows, err := st.db.Query(`SELECT title FROM items WHERE feed_id = ? ORDER BY published_at DESC`, feed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			t.Fatal(err)
+		}
+		titles = append(titles, title)
+	}
+	rows.Close()
+	want := []string{"newest", "second", "middle"}
+	if len(titles) != len(want) {
+		t.Fatalf("retained titles = %v, want %v", titles, want)
+	}
+	for i := range want {
+		if titles[i] != want[i] {
+			t.Fatalf("retained titles = %v, want %v", titles, want)
+		}
+	}
+	var seen int
+	if err := st.db.QueryRow(`SELECT COUNT(*) FROM seen_items WHERE feed_id = ? AND item_key = ?`, feed.ID, "guid:oldest").Scan(&seen); err != nil {
+		t.Fatal(err)
+	}
+	if seen != 1 {
+		t.Fatalf("trimmed candidate key was not remembered: seen = %d", seen)
+	}
+	again, err := st.ApplyFeedRefresh(feed.ID, checkedAt.Add(time.Hour), []RefreshItem{makeCandidate("oldest", 2)}, feed.MaxItems)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again) != 0 {
+		t.Fatalf("trimmed candidate reappeared as new: %+v", again)
+	}
+}
+
 // TestListNotedItemsLight 有笔记筛选端点：只返回 note 非空的文章，且按发布时间倒序。
 // 空白笔记（空串 / 纯空格）视为无笔记——与前端 it.note.trim() !== '' 的判定对齐。
 func TestListNotedItemsLight(t *testing.T) {

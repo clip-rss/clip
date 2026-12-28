@@ -38,7 +38,8 @@ func TestBusinessRefreshPreservesReaderAndReloadsItemsAndCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.businessEvent(scheduler.ItemsUpdatedEvent, map[string]any{"feedId": item.FeedID, "newItems": 1})
-	next()
+	next() // coalesced state reload applied off the UI thread
+	next() // article list refresh dispatched by the reload
 	if len(v.items) != 3 || v.totalUnread != 3 {
 		t.Fatal("background update did not refresh list/counts")
 	}

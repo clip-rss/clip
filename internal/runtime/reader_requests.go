@@ -30,6 +30,7 @@ type ReaderRequests struct {
 	settings                    RequestController
 	fontPreview                 RequestController
 	summary                     RequestController
+	background                  RequestController
 }
 
 func NewReaderRequests(parent context.Context, services *Services, host Host) *ReaderRequests {
@@ -52,6 +53,7 @@ func (r *ReaderRequests) Close() {
 	r.settings.Cancel()
 	r.fontPreview.Cancel()
 	r.summary.Cancel()
+	r.background.Cancel()
 	r.work.Stop()
 }
 
@@ -164,6 +166,13 @@ func (r *ReaderRequests) SaveReaderImage(raw, base string, apply func(error)) {
 }
 
 func (r *ReaderRequests) CancelNote() { r.note.Cancel() }
+
+// Background runs a coalesced state reload off the UI thread. The load
+// function returns the callback applied on the UI thread; a newer Background
+// request cancels an older one before it can apply.
+func (r *ReaderRequests) Background(load func(context.Context) func()) {
+	r.run(&r.background, load)
+}
 
 func (r *ReaderRequests) DebounceNote(apply func()) {
 	r.after(&r.note, 500*time.Millisecond, apply)

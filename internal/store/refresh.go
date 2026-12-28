@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -37,6 +38,10 @@ func (s *Store) MarkFeedNotModified(id int64, checkedAt time.Time) error {
 
 // ApplyFeedRefresh 在一个事务内完成文章去重插入、数量清理及 Feed 成功状态更新。
 // 返回本次新建且清理后仍保留的文章，供事件和系统通知使用。
+//
+// 超过 maxItems 的旧条目在插入前就按 published_at DESC, id DESC 截掉，
+// 避免先写入再删除、白做 FTS 索引工作；被截掉条目的去重键仍会记录，
+// 保证它们以后不会被当成新文章再次上报。
 func (s *Store) ApplyFeedRefresh(
 	feedID int64,
 	checkedAt time.Time,
@@ -49,7 +54,27 @@ func (s *Store) ApplyFeedRefresh(
 	}
 	defer tx.Rollback()
 
-	created := make([]Item, 0, len(items))
+	checkStmt, err := tx.Prepare(`SELECT 1 FROM seen_items WHERE feed_id = ? AND item_key = ?`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to prepare seen item check: %w", err)
+	}
+	defer checkStmt.Close()
+	rememberStmt, err := tx.Prepare(`INSERT OR IGNORE INTO seen_items (feed_id, item_key) VALUES (?, ?)`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to prepare seen item write: %w", err)
+	}
+	defer rememberStmt.Close()
+	insertStmt, err := tx.Prepare(`
+		INSERT INTO items (feed_id, title, author, published_at, updated_at, url, content, summary,
+		                   enclosure, categories, is_read, is_starred, note)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to prepare refreshed item insert: %w", err)
+	}
+	defer insertStmt.Close()
+
+	pending := make([]RefreshItem, 0, len(items))
 	for _, candidate := range items {
 		if candidate.Item == nil {
 			continue
@@ -59,23 +84,40 @@ func (s *Store) ApplyFeedRefresh(
 			continue
 		}
 
-		seen, err := hasSeenItem(tx, feedID, keys)
+		seen, err := hasSeenItem(checkStmt, feedID, keys)
 		if err != nil {
 			return nil, err
 		}
-		if err := rememberItemKeys(tx, feedID, keys); err != nil {
+		if err := rememberItemKeys(rememberStmt, feedID, keys); err != nil {
 			return nil, err
 		}
 		if seen {
 			continue
 		}
+		pending = append(pending, candidate)
+	}
 
-		inserted, err := insertRefreshItem(tx, candidate.Item)
+	keep, err := retainedCandidates(tx, feedID, pending, maxItems)
+	if err != nil {
+		return nil, err
+	}
+	created := make([]Item, 0, len(pending))
+	for i, candidate := range pending {
+		if !keep[i] {
+			continue
+		}
+		inserted, err := insertRefreshItem(insertStmt, candidate.Item)
 		if err != nil {
 			return nil, err
 		}
 		if inserted {
 			created = append(created, *candidate.Item)
+		}
+	}
+
+	for _, stmt := range []*sql.Stmt{checkStmt, rememberStmt, insertStmt} {
+		if err := stmt.Close(); err != nil {
+			return nil, fmt.Errorf("failed to close refresh statement: %w", err)
 		}
 	}
 
@@ -107,14 +149,79 @@ func (s *Store) ApplyFeedRefresh(
 		return nil, err
 	}
 
-	created, err = retainedCreatedItems(tx, feedID, created, maxItems)
-	if err != nil {
-		return nil, err
-	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("failed to commit feed refresh: %w", err)
 	}
 	return created, nil
+}
+
+// retainedCandidates 计算新条目中哪些会进入清理后的 maxItems 保留集合。
+// 现有条目与新条目按 published_at DESC, id DESC 排名（新条目 id 更大，
+// 时间相同时排在旧条目前面；新条目之间后插入者 id 更大）。
+func retainedCandidates(tx *sql.Tx, feedID int64, pending []RefreshItem, maxItems int) ([]bool, error) {
+	keep := make([]bool, len(pending))
+	if len(pending) == 0 {
+		return keep, nil
+	}
+	if maxItems <= 0 {
+		for i := range keep {
+			keep[i] = true
+		}
+		return keep, nil
+	}
+
+	type rankEntry struct {
+		publishedAt time.Time
+		existingID  int64
+		pending     int // -1 表示现有条目
+	}
+	entries := make([]rankEntry, 0, maxItems+len(pending))
+	rows, err := tx.Query(`
+		SELECT published_at, id FROM items
+		WHERE feed_id = ?
+		ORDER BY published_at DESC, id DESC
+		LIMIT ?
+	`, feedID, maxItems)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read retained items: %w", err)
+	}
+	for rows.Next() {
+		entry := rankEntry{pending: -1}
+		if err := rows.Scan(&entry.publishedAt, &entry.existingID); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("failed to scan retained item: %w", err)
+		}
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	for i := range pending {
+		entries = append(entries, rankEntry{publishedAt: pending[i].Item.PublishedAt, pending: i})
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		a, b := entries[i], entries[j]
+		if !a.publishedAt.Equal(b.publishedAt) {
+			return a.publishedAt.After(b.publishedAt)
+		}
+		aNew, bNew := a.pending >= 0, b.pending >= 0
+		if aNew != bNew {
+			return aNew
+		}
+		if aNew {
+			return a.pending > b.pending
+		}
+		return a.existingID > b.existingID
+	})
+	for i := 0; i < len(entries) && i < maxItems; i++ {
+		if entries[i].pending >= 0 {
+			keep[entries[i].pending] = true
+		}
+	}
+	return keep, nil
 }
 
 // hasSeenItem 检查某篇文章此前是否已经入库。
@@ -122,13 +229,13 @@ func (s *Store) ApplyFeedRefresh(
 // 优先使用 source:（指纹）键做决定性判定：只有 source: 键匹配时才认为 "已见"。
 // 仅当条目没有 source: 键（即缺少 GUID 且无法计算指纹）时，才退而使用 url: 键匹配。
 // 这避免了 digest 型订阅源（所有条目共享同一链接）被误判为重复。
-func hasSeenItem(tx *sql.Tx, feedID int64, keys []string) (bool, error) {
+func hasSeenItem(stmt *sql.Stmt, feedID int64, keys []string) (bool, error) {
 	// 第一遍：查 source: 键（指纹）。
 	for _, key := range keys {
 		if !strings.HasPrefix(key, "source:") {
 			continue
 		}
-		seen, err := checkKey(tx, feedID, key)
+		seen, err := checkKey(stmt, feedID, key)
 		if err != nil {
 			return false, err
 		}
@@ -149,7 +256,7 @@ func hasSeenItem(tx *sql.Tx, feedID int64, keys []string) (bool, error) {
 			if !strings.HasPrefix(key, "url:") {
 				continue
 			}
-			seen, err := checkKey(tx, feedID, key)
+			seen, err := checkKey(stmt, feedID, key)
 			if err != nil {
 				return false, err
 			}
@@ -161,13 +268,9 @@ func hasSeenItem(tx *sql.Tx, feedID int64, keys []string) (bool, error) {
 	return false, nil
 }
 
-func checkKey(tx *sql.Tx, feedID int64, key string) (bool, error) {
+func checkKey(stmt *sql.Stmt, feedID int64, key string) (bool, error) {
 	var one int
-	err := tx.QueryRow(
-		`SELECT 1 FROM seen_items WHERE feed_id = ? AND item_key = ?`,
-		feedID,
-		key,
-	).Scan(&one)
+	err := stmt.QueryRow(feedID, key).Scan(&one)
 	if err == nil {
 		return true, nil
 	}
@@ -177,25 +280,17 @@ func checkKey(tx *sql.Tx, feedID int64, key string) (bool, error) {
 	return false, nil
 }
 
-func rememberItemKeys(tx *sql.Tx, feedID int64, keys []string) error {
+func rememberItemKeys(stmt *sql.Stmt, feedID int64, keys []string) error {
 	for _, key := range keys {
-		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO seen_items (feed_id, item_key) VALUES (?, ?)`,
-			feedID,
-			key,
-		); err != nil {
+		if _, err := stmt.Exec(feedID, key); err != nil {
 			return fmt.Errorf("failed to remember seen item: %w", err)
 		}
 	}
 	return nil
 }
 
-func insertRefreshItem(tx *sql.Tx, item *Item) (bool, error) {
-	result, err := tx.Exec(`
-		INSERT INTO items (feed_id, title, author, published_at, updated_at, url, content, summary,
-		                   enclosure, categories, is_read, is_starred, note)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`,
+func insertRefreshItem(stmt *sql.Stmt, item *Item) (bool, error) {
+	result, err := stmt.Exec(
 		item.FeedID,
 		item.Title,
 		item.Author,
@@ -226,36 +321,6 @@ func insertRefreshItem(tx *sql.Tx, item *Item) (bool, error) {
 	}
 	item.ID = id
 	return true, nil
-}
-
-func retainedCreatedItems(tx *sql.Tx, feedID int64, created []Item, maxItems int) ([]Item, error) {
-	if len(created) == 0 || maxItems <= 0 {
-		return created, nil
-	}
-	rows, err := tx.Query(`SELECT id FROM items WHERE feed_id = ?`, feedID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list retained items: %w", err)
-	}
-	defer rows.Close()
-	retained := make(map[int64]struct{}, maxItems)
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan retained item: %w", err)
-		}
-		retained[id] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	out := make([]Item, 0, len(created))
-	for _, item := range created {
-		if _, ok := retained[item.ID]; ok {
-			out = append(out, item)
-		}
-	}
-	return out, nil
 }
 
 func uniqueKeys(keys []string) []string {
